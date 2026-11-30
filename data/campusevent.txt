@@ -3,6 +3,7 @@ STUDENT,ali.zakaria@siswa.um.edu.my,Ali Zakaria Bin Ahmad,26004530,019-222 3333,
 STUDENT,26004530@siswa.um.edu.my,Lai Le En,26004530,0123533333,FSKTM,
 STUDENT,brand.new@siswa.um.edu.my,Brand New,27000001,011-5556666,Software Engineering,
 ADMIN,dr.aminah@um.edu.my,Dr. Aminah Rosli,STA001,03-79675000
+ADMIN,26004530@um.edu.my,Ali,27004530,0111111111
 VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting, dual projectors
 VENUE,2,Perdanasiswa Auditorium,500,PA system, A/V equipment
 VENUE,3,Perdanasiswa Lecture Hall,150,projector, PA system
@@ -19,6 +20,12 @@ VENUE,13,UM Swimming Pool,60,olympic-size pool, changing rooms
 VENUE,14,Rumah Universiti,120,seminar space, catering available
 VENUE,15,Faculty of Creative Arts Theatre,180,stage, lighting
 BOOKING,1,1,2026-11-30,08:00-10:00,fun talk,Lecture / Seminar,150,150,FSKTM,0123533333,26004530@siswa.um.edu.my,fun,Approved,1796047926439,
-BOOKING,2,2,2026-11-30,08:00-10:00,work,Lecture / Seminar,150,150,Lai,0122222222,26004530@siswa.um.edu.my,,Pending,1796048771904,
-BOOKING,3,3,2026-11-30,10:00-12:00,work,Lecture / Seminar,150,150,Lai,0122222222,26004530@siswa.um.edu.my,,Pending,1796048802997,uploads/poster-3-1796048803558.jpg
+BOOKING,2,2,2026-11-30,08:00-10:00,work,Lecture / Seminar,150,150,Lai,0122222222,26004530@siswa.um.edu.my,,Approved,1796048771904,
+BOOKING,3,3,2026-11-30,10:00-12:00,work,Lecture / Seminar,150,150,Lai,0122222222,26004530@siswa.um.edu.my,,Approved,1796048802997,uploads/poster-3-1796048803558.jpg
+PARTICIPATION,26004530@siswa.um.edu.my,1,Lai Le En,FSKTM,1796049353138,false
+CHAT,3,student,hi,1796049334556
+CHAT,2,student,hi,1796049518939
+CHAT,3,admin,hi,1796049695483
 BROADCAST,NEW EVENT: "fun talk" — 2026-11-30; 08:00-10:00 at Dewan Tunku Canselor (DTC). Open CampusEvent to participate!,1796048478262,1
+BROADCAST,NEW EVENT: "work" — 2026-11-30; 08:00-10:00 at Perdanasiswa Auditorium. Open CampusEvent to participate!,1796049688751,2
+BROADCAST,NEW EVENT: "work" — 2026-11-30; 10:00-12:00 at Perdanasiswa Lecture Hall. Open CampusEvent to participate!,1796049690267,3
