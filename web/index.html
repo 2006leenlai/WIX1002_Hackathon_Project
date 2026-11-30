@@ -1118,10 +1118,9 @@ function openDayDetail(date){
 
 /* ---------- my bookings ---------- */
 function renderMyBookings(){
-  const organizerCard = renderOrganizerRegCard();
   const mine = bookings.filter(b => b.organizer === user || (session && b.requesterEmail === session.email))
                        .sort((a,b) => b.createdAt - a.createdAt);
-  $("myBookingsTable").innerHTML = organizerCard + (mine.length ? `
+  $("myBookingsTable").innerHTML = (mine.length ? `
     <table><tr><th>Event</th><th>Venue</th><th>When</th><th>Status</th><th></th></tr>
     ${mine.map(b => {
       const v = venueById(b.venueId);
@@ -1136,44 +1135,8 @@ function renderMyBookings(){
           <button class="btn sm secondary" onclick="openChatModal(${b.id}, 'student')">💬 Admin chat${unreadAdmin ? ` (${unreadAdmin})` : ""}</button></td>
       </tr>`;
     }).join("")}</table>` : '<div class="empty">You have no booking requests yet.</div>');
-  renderOrgRegBody();
 }
 
-/* ---------- organizer registration (student applies, staff approves) ---------- */
-function renderOrganizerRegCard(){
-  if (!session || session.role !== "STUDENT") return "";
-  return `<div class="rec-card" id="orgRegCard" style="border-left:4px solid var(--primary); margin-bottom:16px">
-    <h3>🎤 Organizer Registration</h3>
-    <p class="hint" style="margin-top:0">Become an approved organizer to book venues for events. Staff will review your application.</p>
-    <div id="orgRegBody"></div>
-  </div>`;
-}
-function renderOrgRegBody(){
-  const body = $("orgRegBody");
-  if (!body || !session) return;
-  // organizerStatus comes from the login/refresh payload cached in session
-  const st = session.organizerStatus || "";
-  if (st === "approved") {
-    body.innerHTML = '<p style="color:var(--success); font-weight:600">✅ Approved organizer — you can book venues in "Find a Venue" / "Venues".</p>';
-  } else if (st === "pending") {
-    body.innerHTML = '<p style="color:var(--warning); font-weight:600">⏳ Application pending — staff will review it soon.</p>';
-  } else if (st === "rejected") {
-    body.innerHTML = `<p style="color:var(--danger); font-weight:600">❌ Application rejected.</p>
-      <button class="btn sm secondary" onclick="applyOrganizer()">Apply again</button>`;
-  } else {
-    body.innerHTML = `<button class="btn sm" onclick="applyOrganizer()">🎤 Apply to become an organizer</button>`;
-  }
-}
-async function applyOrganizer(){
-  try {
-    const u = await api("/api/organizer/apply", { email: session.email });
-    session.organizerStatus = u.organizerStatus;
-    localStorage.setItem("um_session", JSON.stringify(session));
-    notifyUser("🎤 Organizer application submitted! Staff will review it.");
-    toast("Application sent — waiting for staff approval.");
-    renderOrgRegBody();
-  } catch (e) { toast(e.message); }
-}
 function cancelBooking(id){
   const b = bookings.find(x => x.id === id);
   if (!b) return;
@@ -1209,47 +1172,14 @@ async function renderAdmin(){
         <button class="btn sm secondary" onclick="openChatModal(${b.id}, 'admin')">💬 Chat</button>`}
       </td></tr>`;
   };
-  const appsHtml = await renderOrganizerApplications();
   $("adminTable").innerHTML = `
-    <h3>🎤 Organizer applications</h3>
-    ${appsHtml}
-    <h3 style="margin-top:20px">Pending requests (${pending.length})</h3>
+    <h3>Pending requests (${pending.length})</h3>
     ${pending.length ? `<table><tr><th>Event</th><th>Venue</th><th>When</th><th>Status</th><th></th></tr>${pending.map(row).join("")}</table>` : '<div class="empty">Nothing pending. 🎉</div>'}
     <h3 style="margin-top:20px">Recent decisions</h3>
     ${decided.length ? `<table><tr><th>Event</th><th>Venue</th><th>When</th><th>Status</th><th></th></tr>${decided.map(row).join("")}</table>` : '<div class="empty">No decisions yet.</div>'}
   `;
 }
 
-/* ---------- organizer applications (staff side) ---------- */
-async function renderOrganizerApplications(){
-  try {
-    const apps = await api("/api/organizer/applications", {});
-    if (!apps.length) return '<div class="empty">No organizer applications yet.</div>';
-    return `<table><tr><th>Student</th><th>Course</th><th>Status</th><th></th></tr>
-      ${apps.map(a => {
-        const st = (a.status || "").toLowerCase();
-        const badge = st === "approved" ? '<span class="badge approved">approved</span>'
-                    : st === "pending" ? '<span class="badge pending">pending</span>'
-                    : st === "rejected" ? '<span class="badge rejected">rejected</span>'
-                    : `<span class="badge" style="background:var(--gray-100); color:var(--gray-500)">not applied</span>`;
-        const actions = st === "pending" || st === "not applied" || st === "rejected"
-          ? `<button class="btn sm success" onclick="decideOrganizer('${a.email}', true)">✓ Approve organizer</button>
-             ${st === "pending" ? `<button class="btn sm danger" onclick="decideOrganizer('${a.email}', false)">✕ Reject</button>` : ""}`
-          : "—";
-        return `<tr><td>${a.name}<br><small style="color:var(--gray-500)">${a.email}</small></td>
-          <td><small>${a.course || "—"}</small></td>
-          <td>${badge}</td><td>${actions}</td></tr>`;
-      }).join("")}</table>`;
-  } catch (e) { return `<div class="empty">Could not load applications: ${e.message}</div>`; }
-}
-async function decideOrganizer(email, approve){
-  try {
-    await api("/api/organizer/decide", { email, approve });
-    await refreshState();
-    toast(approve ? "Organizer approved." : "Organizer rejected.");
-    renderAdmin();
-  } catch (e) { toast(e.message); }
-}
 
 /* ---------- chat between requester and admin ---------- */
 function openChatModal(bookingId, role){

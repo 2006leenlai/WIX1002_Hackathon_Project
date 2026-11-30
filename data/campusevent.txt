@@ -30,6 +30,7 @@ BOOKING,2,1,2026-11-30,10:00-12:00,worskhop,Lecture / Seminar,100,100,Lai,012345
 BOOKING,3,6,2026-12-02,10:00-12:00,Poster Test Event,Workshop,30,30,Ali Zakaria,012-9998888,ali.zakaria@siswa.um.edu.my,testing,Approved,1796027283731,uploads/poster-3-1796027283878.png
 BOOKING,4,2,2026-11-30,08:00-10:00,fun talk,Lecture / Seminar,150,150,FSKTM,0123533333,26004530@siswa.um.edu.my,for fun,Approved,1796028445933,uploads/poster-4-1796028445947.jpg
 BOOKING,5,5,2026-12-03,13:00-15:00,OrgFlowTest,Study Group,10,10,Ali,012-3334444,ali.zakaria@siswa.um.edu.my,t,Pending,1796028724584,
+BOOKING,6,5,2026-12-05,10:00-12:00,NoGateTest,Study Group,5,5,Blocked,012-1112222,blocked.student@siswa.um.edu.my,x,Pending,1796032359259,
 PARTICIPATION,26004181@siswa.um.edu.my,1,26004181,fsktm,1796029971376,false
 PARTICIPATION,26004181@siswa.um.edu.my,3,26004181,fsktm,1796029995601,false
 PARTICIPATION,26004181@siswa.um.edu.my,4,26004181,fsktm,1796030542101,false
@@ -58,6 +59,64 @@ CHAT,1,admin,Staff here — your messages appear on the right; mine on the left 
 CHAT,1,student,Student view — my messages on the right now!,1796031186395
 CHAT,2,admin,holoooo,1796031711109
 CHAT,2,admin,holoooo,1796031712534
+CHAT,4,student,dont use the stage,1796032137706
+CHAT,4,admin,hi im chisan,1796032271294
+CHAT,4,admin,hi im chisan,1796032272771
+CHAT,4,admin,hi im chisan,1796032274538
+CHAT,4,admin,hi im chisan,1796032274948
+CHAT,4,admin,hi im chisan,1796032275727
+CHAT,4,admin,hi im chisan,1796032275728
+CHAT,4,admin,hi im chisan,1796032275729
+CHAT,4,admin,hi im chisan,1796032275749
+CHAT,4,admin,hi im chisan,1796032275929
+CHAT,4,admin,hi im chisan,1796032277780
+CHAT,4,admin,hi im chisan,1796032277924
+CHAT,4,admin,hi im chisan,1796032278062
+CHAT,4,admin,hi im chisan,1796032278213
+CHAT,4,admin,hi im chisan,1796032278449
+CHAT,4,admin,hi im chisan,1796032278520
+CHAT,4,admin,hi im chisan,1796032278694
+CHAT,4,admin,hi im chisan,1796032279107
+CHAT,4,admin,hi im chisan,1796032279162
+CHAT,4,admin,hi im chisan,1796032281166
+CHAT,4,admin,hi im chisan,1796032284020
+CHAT,4,admin,hi im chisan,1796032284021
+CHAT,4,admin,hi im chisan,1796032284022
+CHAT,4,admin,hi im chisan,1796032285398
+CHAT,4,admin,hi im chisan,1796032285402
+CHAT,4,admin,hi im chisan,1796032285404
+CHAT,4,admin,hi im chisan,1796032285405
+CHAT,4,admin,hi im chisan,1796032285406
+CHAT,4,admin,hi im chisan,1796032285477
+CHAT,4,admin,hi im chisan,1796032285479
+CHAT,4,admin,hi im chisan,1796032285733
+CHAT,4,admin,hi im chisan,1796032285735
+CHAT,4,admin,hi im chisan,1796032285949
+CHAT,4,admin,hi im chisan,1796032285950
+CHAT,4,admin,hi im chisan,1796032287014
+CHAT,4,admin,hi im chisan,1796032287014
+CHAT,3,admin,he;llo,1796032287194
+CHAT,4,admin,hi im chisan,1796032287194
+CHAT,4,admin,hi im chisan,1796032287331
+CHAT,4,admin,hi im chisan,1796032287332
+CHAT,4,admin,hi im chisan,1796032287604
+CHAT,3,admin,he;llo,1796032288862
+CHAT,3,admin,he;llo,1796032289443
+CHAT,3,admin,he;llo,1796032289572
+CHAT,3,admin,he;llo,1796032290661
+CHAT,3,admin,he;llo,1796032290998
+CHAT,3,admin,he;llo,1796032291245
+CHAT,3,admin,he;llo,1796032291496
+CHAT,4,admin,hi,1796032387128
+CHAT,4,admin,hi,1796032394364
+CHAT,4,admin,hi,1796032395098
+CHAT,4,student,hi,1796032395661
+CHAT,4,admin,hi,1796032398868
+CHAT,4,student,hi,1796032401439
+CHAT,4,student,hi,1796032403095
+CHAT,4,student,hi,1796032408621
+CHAT,4,student,hi,1796032411651
+CHAT,4,student,hi,1796032411972
 BROADCAST,NEW EVENT: "Poster Test Event" — 2026-12-02; 10:00-12:00 at Seminar Room (Faculty). Open CampusEvent to participate!,1796028051779,3
 BROADCAST,NEW EVENT: "Chess Club" — 2026-12-01; 13:00-15:00 at Perdanasiswa Meeting Room. Open CampusEvent to participate!,1796028777350,1
 BROADCAST,NEW EVENT: "worskhop" — 2026-11-30; 10:00-12:00 at Dewan Tunku Canselor (DTC). Open CampusEvent to participate!,1796030303765,2

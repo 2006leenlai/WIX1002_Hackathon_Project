@@ -80,30 +80,8 @@ public class CampusEventService {
              + ",\"organizerStatus\":" + Json.str(orgStatus) + "}";
     }
 
-    /**
-     * Organizer registration: a student applies to become an organizer.
-     * Status starts "pending" and staff approves or rejects it.
-     */
-    public String applyOrganizer(String email) throws NotFoundException, InvalidInputException {
-        User u = findUser(email);
-        if (!(u instanceof Student)) throw new InvalidInputException("Only students can become organizers.");
-        Student s = (Student) u;
-        if (s.getOrganizerStatus().equals("approved")) throw new InvalidInputException("You are already an approved organizer.");
-        s.setOrganizerStatus("pending");
-        persist();
-        return userJson(s);
-    }
-
-    /** Staff decision on an organizer application. */
-    public String decideOrganizer(String email, boolean approve) throws NotFoundException {
-        User u = findUser(email);
-        if (!(u instanceof Student)) throw new NotFoundException("Student", email);
-        Student s = (Student) u;
-        s.setOrganizerStatus(approve ? "approved" : "rejected");
-        persist();
-        return userJson(s);
-    }
-
+    
+    
     public User findUser(String email) throws NotFoundException {
         for (int i = 0; i < store.getUserCount(); i++) {
             if (store.getUsers()[i].getEmail().equalsIgnoreCase(email)) return store.getUsers()[i];
@@ -111,28 +89,7 @@ public class CampusEventService {
         throw new NotFoundException("User", email);
     }
 
-    /** JSON list of organizer applications for the staff Admin tab. */
-    public String organizerApplicationsJson() {
-        StringBuilder sb = new StringBuilder("[");
-        boolean first = true;
-        for (int i = 0; i < store.getUserCount(); i++) {
-            User u = store.getUsers()[i];
-            if (!(u instanceof Student)) continue;
-            Student s = (Student) u;
-            String st = s.getOrganizerStatus();
-            if (!st.equals("pending") && !st.equals("rejected") && !st.equals("approved")) continue;
-            if (!first) sb.append(",");
-            sb.append("{\"email\":").append(Json.str(s.getEmail()))
-              .append(",\"name\":").append(Json.str(s.getName()))
-              .append(",\"course\":").append(Json.str(s.getCourse()))
-              .append(",\"status\":").append(Json.str(st.isEmpty() ? "not applied" : st))
-              .append("}");
-            first = false;
-        }
-        sb.append("]");
-        return sb.toString();
-    }
-
+    
     String venueJson(Venue v) {
         return "{\"id\":" + v.getId()
              + ",\"name\":" + Json.str(v.getName())
@@ -185,13 +142,6 @@ public class CampusEventService {
         if (!isValidSlot(slot)) throw new InvalidInputException("Unknown time slot: " + slot);
         if (date == null || !date.matches("\\d{4}-\\d{2}-\\d{2}")) throw new InvalidInputException("Date must be YYYY-MM-DD.");
         if (organizer == null || organizer.trim().isEmpty()) throw new InvalidInputException("Please write who is booking this place.");
-        // rule: only approved organizers can book venues for events
-        if (requesterEmail != null && !requesterEmail.trim().isEmpty()) {
-            User ru = findUser(requesterEmail);
-            if (ru instanceof Student && !((Student) ru).getOrganizerStatus().equals("approved")) {
-                throw new InvalidInputException("Organizer approval needed: apply in My Bookings first, then wait for staff approval.");
-            }
-        }
         if (contact == null || !contact.trim().matches("[0-9+\\-()\\s]{7,}")) {
             throw new InvalidInputException("Please enter a valid contact number (e.g. 012-345 6789).");
         }
