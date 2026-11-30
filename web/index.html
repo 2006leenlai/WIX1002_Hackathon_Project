@@ -770,13 +770,14 @@ function renderSession(){
     $("userCard").style.display = "block";
     $("userName").textContent = session.name;
     $("userEmail").textContent = session.email;
-    // role-based tabs: staff/admin see Admin + Manage Venues; students see student tabs
+    // role-based tabs: staff only review bookings (Admin); students get venue/event tabs
     const isStaff = session.role === "ADMIN";
     document.querySelector('nav button[data-page="admin"]').style.display = isStaff ? "" : "none";
-    document.querySelector('nav button[data-page="manage"]').style.display = isStaff ? "" : "none";
+    document.querySelector('nav button[data-page="manage"]').style.display = "none";
+    document.querySelector('nav button[data-page="venues"]').style.display = isStaff ? "none" : "";
     document.querySelector('nav button[data-page="recommend"]').style.display = isStaff ? "none" : "";
     if (isStaff) {
-      $("reminderInfo").textContent = "Staff account: approve booking requests in the Admin tab and manage venues.";
+      $("reminderInfo").textContent = "Staff account: review and approve booking requests in the Admin tab.";
     } else {
       const mine = bookings.filter(b => isJoined(b.id)).length;
       $("reminderInfo").textContent = mine
@@ -790,6 +791,7 @@ function renderSession(){
     document.querySelector('nav button[data-page="admin"]').style.display = "none";
     document.querySelector('nav button[data-page="manage"]').style.display = "none";
     document.querySelector('nav button[data-page="recommend"]').style.display = "";
+    document.querySelector('nav button[data-page="venues"]').style.display = "";
   }
 }
 function notifyUser(text){
