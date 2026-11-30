@@ -556,20 +556,39 @@ document.querySelectorAll("nav button").forEach(btn => {
   });
 });
 
-/* ---------- notifications ---------- */
+/* ---------- notifications (badge = unread only) ---------- */
+// last time the user opened the notification panel; anything newer is "unread"
+function lastReadKey(){ return "um_lastRead_" + (session ? session.email : "guest"); }
+function getLastRead(){ return Number(localStorage.getItem(lastReadKey()) || 0); }
+function setLastRead(t){ localStorage.setItem(lastReadKey(), String(t)); }
+
 function toggleNotifPanel(e){
   if (e) e.stopPropagation();
-  $("notifPanel").classList.toggle("open");
+  const panel = $("notifPanel");
+  const opening = !panel.classList.contains("open");
+  panel.classList.toggle("open");
   renderNotifs();
+  // opening the panel marks everything as read -> badge disappears
+  if (opening) setLastRead(Date.now());
+  renderBell();
+}
+function countUnread(){
+  let count = 0;
+  const lr = getLastRead();
+  // personal notifications (welcome, chat replies, reminders)
+  if (session) {
+    count += userNotifs.filter(n => n.email === session.email && n.at > lr).length;
+  }
+  // event broadcasts (visible to everyone)
+  count += broadcasts.filter(b => b.at > lr).length;
+  // staff: pending booking requests they haven't decided yet
+  if (session && session.role === "ADMIN") {
+    count += bookings.filter(b => (b.status||"").toLowerCase() === "pending" && b.createdAt > lr).length;
+  }
+  return count;
 }
 function renderBell(){
-  let count = bookings.filter(b => (b.status||"").toLowerCase() === "pending").length;
-  if (session) {
-    const myUnread = userNotifs.filter(n => n.email === session.email).length;
-    const seen = JSON.parse(localStorage.getItem("um_seen_" + session.email) || "[]").length;
-    count += Math.max(0, myUnread - seen);
-  }
-  count += broadcasts.slice(0, 5).length ? 0 : 0; // broadcasts always viewable in panel
+  const count = countUnread();
   const badge = $("bellBadge");
   if (count > 0) { badge.style.display = "block"; badge.textContent = count; }
   else badge.style.display = "none";
