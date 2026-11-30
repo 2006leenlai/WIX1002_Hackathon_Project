@@ -61,7 +61,7 @@ public class CampusEventService {
                     existing.setContact(contact.trim());
                     persist();
                 }
-                return userJson(existing);
+                return ownProfileJson(existing);
             }
         }
         User u;
@@ -72,7 +72,7 @@ public class CampusEventService {
         }
         store.addUser(u);
         persist();
-        return userJson(u);
+        return ownProfileJson(u);
     }
 
     private String userJson(User u) {
@@ -82,6 +82,41 @@ public class CampusEventService {
              + ",\"name\":" + Json.str(u.getName())
              + ",\"role\":" + Json.str(role)
              + ",\"course\":" + Json.str(course) + "}";
+    }
+
+    /** Own profile: the logged-in user sees their own matric/contact. */
+    public String ownProfileJson(User u) {
+        String base = userJson(u);
+        return base.substring(0, base.length() - 1)
+             + ",\"matricNo\":" + Json.str(u.getMatricNo())
+             + ",\"contact\":" + Json.str(u.getContact()) + "}";
+    }
+
+    /**
+     * Update the logged-in user's profile: name, matric number, contact number
+     * (+ course for students). Changes are saved to the data file and persist
+     * across logins.
+     */
+    public String updateProfile(String email, String name, String matricNo, String contact, String course)
+            throws InvalidInputException, NotFoundException {
+        if (name == null || name.trim().isEmpty()) throw new InvalidInputException("Please enter your full name.");
+        if (matricNo == null || matricNo.trim().isEmpty()) throw new InvalidInputException("Please enter your matric/staff number.");
+        if (contact == null || !contact.trim().matches("[0-9+() -.]{7,}")) {
+            throw new InvalidInputException("Please enter a valid contact number (e.g. 012-345 6789).");
+        }
+        User u = findUser(email);
+        u.setName(name.trim());
+        u.setMatricNo(matricNo.trim());
+        u.setContact(contact.trim());
+        if (u instanceof Student && course != null) ((Student) u).setCourse(course.trim());
+        persist();
+        return ownProfileJson(u);
+    }
+
+    /** The logged-in user's own profile (with private fields). */
+    public String myProfile(String email) throws NotFoundException {
+        User u = findUser(email);
+        return ownProfileJson(u);
     }
 
     

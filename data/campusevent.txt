@@ -1,22 +1,17 @@
 ADMIN,admin@um.edu.my,System Admin,STA001,03-7967 5000
-STUDENT,new.user@siswa.um.edu.my,New User,26000001,012-9997777,FSKTM,
-ADMIN,dr.aminah@um.edu.my,Dr. Aminah Rosli,STA001,03-79675000
-STUDENT,ali.zakaria@siswa.um.edu.my,Ali Zakaria,26004530,012-345 6789,,
-VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting, dual projectors, LED wall,Concert / Performance|Ceremony|Lecture / Seminar|Exam
-VENUE,2,Perdanasiswa Auditorium,500,PA system, A/V equipment, projector,Concert / Performance|Ceremony|Lecture / Seminar
-VENUE,3,Perdanasiswa Lecture Hall,150,projector, PA system, AC,Lecture / Seminar|Exam|Workshop
-VENUE,4,Perdanasiswa Meeting Room,30,projector, whiteboard, AC,Club Meeting|Study Group|Lecture / Seminar
-VENUE,5,Cube Room,25,whiteboard, discussion seating,Study Group|Club Meeting|Lecture / Seminar
-VENUE,6,Seminar Room (Faculty),40,projector, whiteboard, AC,Lecture / Seminar|Workshop|Study Group|Club Meeting
-VENUE,7,Dewan Senduduk,200,projector, sound system, AC,Lecture / Seminar|Exam|Ceremony|Workshop
-VENUE,8,Makerspace@UM,20,3D printers, tools, workbenches,Workshop|Study Group|Club Meeting
-VENUE,9,UM Arena Stadium,2000,running track, football field, floodlights,Sports|Ceremony
-VENUE,10,UM Field,800,open field, stage setup available,Sports|Concert / Performance|Ceremony
-VENUE,11,Sports Complex - Futsal Court,40,indoor futsal court, floodlights,Sports
-VENUE,12,Sports Complex - Basketball Court,40,outdoor court, floodlights,Sports
-VENUE,13,UM Swimming Pool,60,olympic-size pool, changing rooms,Sports
-VENUE,14,Rumah Universiti,120,seminar space, catering available,Ceremony|Club Meeting|Lecture / Seminar|Workshop
-VENUE,15,Faculty of Creative Arts Theatre,180,stage, lighting, sound system,Concert / Performance|Ceremony|Lecture / Seminar
-BOOKING,1,4,2026-12-01,13:00-15:00,Chess Club,Club Meeting,15,15,Ali Zakaria,012-345 6789,ali.zakaria@siswa.um.edu.my,Weekly meeting,Approved,1796043538323,
-CHAT,1,admin,Hello Ali; room confirmed for tomorrow.,1796043538458
-BROADCAST,NEW EVENT: "Chess Club" — 2026-12-01; 13:00-15:00 at Perdanasiswa Meeting Room. Open CampusEvent to participate!,1796043538402,1
+STUDENT,ali.zakaria@siswa.um.edu.my,Ali Zakaria Bin Ahmad,26004530,019-222 3333,BSc Artificial Intelligence,
+VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting, dual projectors
+VENUE,2,Perdanasiswa Auditorium,500,PA system, A/V equipment
+VENUE,3,Perdanasiswa Lecture Hall,150,projector, PA system
+VENUE,4,Perdanasiswa Meeting Room,30,projector, whiteboard
+VENUE,5,Cube Room,25,whiteboard, discussion seating
+VENUE,6,Seminar Room (Faculty),40,projector, whiteboard
+VENUE,7,Dewan Senduduk,200,projector, sound system
+VENUE,8,Makerspace@UM,20,3D printers, tools
+VENUE,9,UM Arena Stadium,2000,running track, football field
+VENUE,10,UM Field,800,open field, stage setup available
+VENUE,11,Sports Complex - Futsal Court,40,indoor futsal court, floodlights
+VENUE,12,Sports Complex - Basketball Court,40,outdoor court, floodlights
+VENUE,13,UM Swimming Pool,60,olympic-size pool, changing rooms
+VENUE,14,Rumah Universiti,120,seminar space, catering available
+VENUE,15,Faculty of Creative Arts Theatre,180,stage, lighting

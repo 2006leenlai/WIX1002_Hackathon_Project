@@ -22,6 +22,7 @@ public abstract class User {
     public String getName()  { return name; }
     public String getMatricNo() { return matricNo; }
     public String getContact() { return contact; }
+    public void setName(String n) { this.name = n; }
     public void setMatricNo(String m) { this.matricNo = m; }
     public void setContact(String c) { this.contact = c; }
 

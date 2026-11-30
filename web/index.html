@@ -834,10 +834,8 @@ function renderProfileChip(){
     $("profileChip").style.display = "none";
   }
 }
-function openProfileModal(){
+async function openProfileModal(){
   if (!session) return;
-  const mine = bookings.filter(b => b.requesterEmail === session.email);
-  const attending = bookings.filter(b => isJoined(b.id)).length;
   openModal(`
     <h2>My Profile</h2>
     <div class="profile-chip" style="background:var(--primary-light); border-color:var(--primary)">
@@ -847,11 +845,47 @@ function openProfileModal(){
         <span class="profile-email" style="color:var(--gray-700)">${session.email}</span>
       </div>
     </div>
-    <p class="hint" style="margin-top:12px">Your profile details (matric number, contact) stay private — only your name and email appear here.</p>
-    <p class="hint">📋 ${mine.length} booking request(s) submitted · 🙌 attending ${attending} event(s)</p>
+    <p class="hint" style="margin-top:12px">Update your profile — it stays saved in your account and loads automatically every time you log in.</p>
+    <label>Full name</label>
+    <input id="pfName" value="${session.name}">
+    <label>Matric / staff number</label>
+    <input id="pfMatric" value="">
+    <label>Contact number</label>
+    <input id="pfContact" type="tel" value="">
+    ${session.role === "STUDENT" ? `<label>Course / Faculty</label>
+    <input id="pfCourse" value="${session.course || ""}">` : ""}
+    <div id="pfMsg" class="hint" style="margin-top:6px"></div>
+    <button class="btn" onclick="saveProfile()">💾 Save Profile</button>
     <button class="btn secondary" onclick="logout(); closeModal()">Logout</button>
     <button class="btn secondary" onclick="closeModal()">Close</button>
   `);
+  // load the saved private fields from the Java backend
+  try {
+    const me = await api("/api/profile/me", { email: session.email });
+    $("pfMatric").value = me.matricNo || "";
+    $("pfContact").value = me.contact || "";
+    if ($("pfCourse")) $("pfCourse").value = me.course || "";
+  } catch (e) { $("pfMsg").textContent = "Could not load saved profile: " + e.message; }
+}
+async function saveProfile(){
+  const name = $("pfName").value.trim();
+  const matricNo = $("pfMatric").value.trim();
+  const contact = $("pfContact").value.trim();
+  const course = $("pfCourse") ? $("pfCourse").value.trim() : "";
+  if (!name) { toast("Please enter your full name."); return; }
+  if (!matricNo) { toast("Please enter your matric/staff number."); return; }
+  if (!contact) { toast("Please enter your contact number."); return; }
+  try {
+    const me = await api("/api/profile/update", {
+      email: session.email, name, matricNo, contact, course
+    });
+    session.name = me.name;
+    if (me.course) session.course = me.course;
+    localStorage.setItem("um_session", JSON.stringify(session));
+    renderProfileChip();
+    $("pfMsg").textContent = "✅ Profile saved — it will load automatically next time you log in.";
+    toast("Profile updated and saved.");
+  } catch (e) { $("pfMsg").textContent = "⚠️ " + e.message; }
 }
 
 /* ---------- discover events / participate ---------- */

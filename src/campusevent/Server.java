@@ -54,6 +54,15 @@ public class Server {
             return service.login(field(b, "email"), field(b, "name"), field(b, "course"),
                     field(b, "matricNo"), field(b, "contact"));
         });
+        route(server, "/api/profile/me", ex -> {
+            String b = bodyOf(ex);
+            return service.myProfile(field(b, "email"));
+        });
+        route(server, "/api/profile/update", ex -> {
+            String b = bodyOf(ex);
+            return service.updateProfile(field(b, "email"), field(b, "name"),
+                    field(b, "matricNo"), field(b, "contact"), field(b, "course"));
+        });
         route(server, "/api/bookings/create", ex -> {
             String b = bodyOf(ex);
             return service.createBooking(
