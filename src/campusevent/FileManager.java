@@ -71,12 +71,17 @@ public class FileManager {
                 try {
                     switch (f[0]) {
                         case "STUDENT":
-                            Student st = new Student(f[1], f[2], f[3]);
+                            // STUDENT,email,name,course[,organizerStatus,matricNo,contact]
+                            Student st = new Student(f[1], f[2],
+                                    f.length > 5 ? f[5] : "", f.length > 6 ? f[6] : "", f[3]);
                             if (f.length > 4) st.setOrganizerStatus(f[4]);
+                            if (f.length > 6) { st.setMatricNo(f[5]); st.setContact(f[6]); }
                             store.addUser(st);
                             break;
                         case "ADMIN":
-                            store.addUser(new Admin(f[1], f[2]));
+                            Admin ad = new Admin(f[1], f[2],
+                                    f.length > 3 ? f[3] : "", f.length > 4 ? f[4] : "");
+                            store.addUser(ad);
                             break;
                         case "VENUE": {
                             String[] acts = f[5].split("\\|");
@@ -147,6 +152,6 @@ public class FileManager {
         store.addVenue(new Venue(15, "Faculty of Creative Arts Theatre", 180, "stage, lighting, sound system", new String[]{"Concert / Performance","Ceremony","Lecture / Seminar"}, 3));
 
         // --- default admin ---
-        store.addUser(new Admin("admin@um.edu.my", "System Admin"));
+        store.addUser(new Admin("admin@um.edu.my", "System Admin", "STA001", "03-7967 5000"));
     }
 }

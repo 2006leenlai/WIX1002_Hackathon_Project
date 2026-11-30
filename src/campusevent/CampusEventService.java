@@ -36,7 +36,7 @@ public class CampusEventService {
      *  - Staff/Admin: @um.edu.my staff email (admin panel, venue management)
      * Creates the User record on first login (registered in users.txt).
      */
-    public String login(String email, String name, String course) throws InvalidInputException {
+    public String login(String email, String name, String course, String matricNo, String contact) throws InvalidInputException {
         if (email == null || email.trim().isEmpty()) {
             throw new InvalidInputException("Email cannot be empty.");
         }
@@ -46,23 +46,29 @@ public class CampusEventService {
         if (!isStudent && !isStaff) {
             throw new InvalidInputException("Students: use your Siswa email (…@siswa.um.edu.my). Staff: use your @um.edu.my email.");
         }
-        // already registered?
+        // profile required for ALL users: name, matric/staff number, contact number
+        if (name == null || name.trim().isEmpty()) throw new InvalidInputException("Please enter your full name.");
+        if (matricNo == null || matricNo.trim().isEmpty()) throw new InvalidInputException("Please enter your matric/staff number.");
+        if (contact == null || !contact.trim().matches("[0-9+() -.]{7,}")) {
+            throw new InvalidInputException("Please enter a valid contact number (e.g. 012-345 6789).");
+        }
+        // already registered? top up missing profile fields, then return
         for (int i = 0; i < store.getUserCount(); i++) {
-            if (store.getUsers()[i].getEmail().equals(email)) {
-                return userJson(store.getUsers()[i]);
+            User existing = store.getUsers()[i];
+            if (existing.getEmail().equals(email)) {
+                if (existing.getMatricNo() == null || existing.getMatricNo().isEmpty()) {
+                    existing.setMatricNo(matricNo.trim());
+                    existing.setContact(contact.trim());
+                    persist();
+                }
+                return userJson(existing);
             }
         }
         User u;
         if (isStaff) {
-            if (name == null || name.trim().isEmpty()) {
-                throw new InvalidInputException("Name cannot be empty.");
-            }
-            u = new Admin(email, name.trim());
+            u = new Admin(email, name.trim(), matricNo.trim(), contact.trim());
         } else {
-            if (name == null || name.trim().isEmpty()) {
-                throw new InvalidInputException("Name cannot be empty.");
-            }
-            u = new Student(email, name.trim(), course == null ? "" : course.trim());
+            u = new Student(email, name.trim(), matricNo.trim(), contact.trim(), course == null ? "" : course.trim());
         }
         store.addUser(u);
         persist();
@@ -72,12 +78,10 @@ public class CampusEventService {
     private String userJson(User u) {
         String role = u.typeCode();
         String course = (u instanceof Student) ? ((Student) u).getCourse() : "";
-        String orgStatus = (u instanceof Student) ? ((Student) u).getOrganizerStatus() : "";
         return "{\"email\":" + Json.str(u.getEmail())
              + ",\"name\":" + Json.str(u.getName())
              + ",\"role\":" + Json.str(role)
-             + ",\"course\":" + Json.str(course)
-             + ",\"organizerStatus\":" + Json.str(orgStatus) + "}";
+             + ",\"course\":" + Json.str(course) + "}";
     }
 
     

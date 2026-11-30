@@ -294,6 +294,12 @@
         <p class="hint" style="margin-top:0">Use your <b>@siswa.um.edu.my</b> address so events you join are saved to your calendar with reminders.</p>
         <label>Student email</label>
         <input id="loginEmail" placeholder="yourname@siswa.um.edu.my">
+        <label>Full name</label>
+        <input id="studentName" placeholder="e.g. Ali Zakaria">
+        <label>Matric number</label>
+        <input id="studentMatric" placeholder="e.g. 26004530">
+        <label>Contact number</label>
+        <input id="studentContact" type="tel" placeholder="e.g. 012-345 6789">
       </div>
       <div id="staffLoginFields" style="display:none">
         <p class="hint" style="margin-top:0">Staff manage venues and approve booking requests. Use your <b>@um.edu.my</b> staff email.</p>
@@ -301,6 +307,10 @@
         <input id="staffEmail" placeholder="yourname@um.edu.my">
         <label>Full name</label>
         <input id="staffName" placeholder="e.g. Dr. Aminah Rosli">
+        <label>Staff number</label>
+        <input id="staffMatric" placeholder="e.g. STA001">
+        <label>Contact number</label>
+        <input id="staffContact" type="tel" placeholder="e.g. 03-7967 5000">
       </div>
       <button class="btn" onclick="login()">🔐 Login</button>
     </div>
@@ -733,21 +743,30 @@ async function login(){
   if (loginMode === "staff") {
     const email = $("staffEmail").value.trim().toLowerCase();
     const name = $("staffName").value.trim();
+    const matricNo = $("staffMatric").value.trim();
+    const contact = $("staffContact").value.trim();
     if (!name) { toast("Please enter your full name."); return; }
+    if (!matricNo) { toast("Please enter your staff number."); return; }
+    if (!contact) { toast("Please enter your contact number."); return; }
     try {
-      const u = await api("/api/login", { email, name, course: "" });
+      const u = await api("/api/login", { email, name, course: "", matricNo, contact });
       if (u.role !== "ADMIN") { toast("This is not a staff email. Use the Student tab."); return; }
       session = { email: u.email, name: u.name, role: u.role };
       localStorage.setItem("um_session", JSON.stringify(session));
-      notifyUser(`👋 Welcome, ${u.name}! You can approve requests and manage venues.`);
+      notifyUser(`👋 Welcome, ${u.name}!`);
       renderSession(); renderProfileChip(); renderDiscover();
       toast("Logged in as staff: " + u.email);
     } catch (e) { toast(e.message); }
   } else {
     const email = $("loginEmail").value.trim().toLowerCase();
-    const name = email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+    const name = $("studentName").value.trim();
+    const matricNo = $("studentMatric").value.trim();
+    const contact = $("studentContact").value.trim();
+    if (!name) { toast("Please enter your full name."); return; }
+    if (!matricNo) { toast("Please enter your matric number."); return; }
+    if (!contact) { toast("Please enter your contact number."); return; }
     try {
-      const u = await api("/api/login", { email, name, course: "" });
+      const u = await api("/api/login", { email, name, course: "", matricNo, contact });
       if (u.role !== "STUDENT") { toast("Staff emails use the Staff / Admin tab."); return; }
       session = { email: u.email, name: u.name, role: u.role };
       localStorage.setItem("um_session", JSON.stringify(session)); // only the session stays local
@@ -828,7 +847,7 @@ function openProfileModal(){
         <span class="profile-email" style="color:var(--gray-700)">${session.email}</span>
       </div>
     </div>
-    <p class="hint" style="margin-top:12px">Your name and email are attached to every booking request so the admin knows who is asking.</p>
+    <p class="hint" style="margin-top:12px">Your profile details (matric number, contact) stay private — only your name and email appear here.</p>
     <p class="hint">📋 ${mine.length} booking request(s) submitted · 🙌 attending ${attending} event(s)</p>
     <button class="btn secondary" onclick="logout(); closeModal()">Logout</button>
     <button class="btn secondary" onclick="closeModal()">Close</button>
@@ -1197,7 +1216,7 @@ function renderChatModal(bookingId, role){
   const msgs = (b.chat || []).map((m, idx) => {
     const mine = (role === "admin" && m.from === "admin") || (role === "student" && m.from === "student");
     const senderLabel = role === "admin"
-      ? (m.from === "admin" ? "" : `<span class="chat-sender">${b.organizer}</span>`)
+      ? (m.from === "admin" ? "" : `<span class="chat-sender">Student · ${b.organizer}</span>`)
       : (m.from === "student" ? "" : `<span class="chat-sender">Staff/Admin</span>`);
     const timeStr = new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const ticks = mine ? " ✓✓" : "";

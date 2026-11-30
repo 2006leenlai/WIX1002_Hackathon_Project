@@ -5,8 +5,8 @@ public class Student extends User {
     private String course;
     private String organizerStatus = "";   // "" | pending | approved | rejected
 
-    public Student(String email, String name, String course) {
-        super(email, name);
+    public Student(String email, String name, String matricNo, String contact, String course) {
+        super(email, name, matricNo, contact);
         this.course = course;
     }
 

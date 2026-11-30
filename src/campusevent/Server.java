@@ -50,8 +50,9 @@ public class Server {
             return service.fullStateJson(email, isStaff);
         });
         route(server, "/api/login", ex -> {
-            String body = bodyOf(ex);
-            return service.login(field(body, "email"), field(body, "name"), field(body, "course"));
+            String b = bodyOf(ex);
+            return service.login(field(b, "email"), field(b, "name"), field(b, "course"),
+                    field(b, "matricNo"), field(b, "contact"));
         });
         route(server, "/api/bookings/create", ex -> {
             String b = bodyOf(ex);
