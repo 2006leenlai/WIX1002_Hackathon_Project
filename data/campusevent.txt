@@ -1,18 +1,30 @@
 ADMIN,admin@um.edu.my,System Admin
 STUDENT,26004530@siswa.um.edu.my,26004530,
-VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting, dual projectors, LED wall,Concert / Performance|Ceremony|Lecture / Seminar|Exam
-VENUE,2,Perdanasiswa Auditorium,500,PA system, A/V equipment, projector,Concert / Performance|Ceremony|Lecture / Seminar
-VENUE,3,Perdanasiswa Lecture Hall,150,projector, PA system, AC,Lecture / Seminar|Exam|Workshop
-VENUE,4,Perdanasiswa Meeting Room,30,projector, whiteboard, AC,Club Meeting|Study Group|Lecture / Seminar
-VENUE,5,Cube Room,25,whiteboard, discussion seating,Study Group|Club Meeting|Lecture / Seminar
-VENUE,6,Seminar Room (Faculty),40,projector, whiteboard, AC,Lecture / Seminar|Workshop|Study Group|Club Meeting
-VENUE,7,Dewan Senduduk,200,projector, sound system, AC,Lecture / Seminar|Exam|Ceremony|Workshop
-VENUE,8,Makerspace@UM,20,3D printers, tools, workbenches,Workshop|Study Group|Club Meeting
-VENUE,9,UM Arena Stadium,2000,running track, football field, floodlights,Sports|Ceremony
-VENUE,10,UM Field,800,open field, stage setup available,Sports|Concert / Performance|Ceremony
-VENUE,11,Sports Complex - Futsal Court,40,indoor futsal court, floodlights,Sports
-VENUE,12,Sports Complex - Basketball Court,40,outdoor court, floodlights,Sports
-VENUE,13,UM Swimming Pool,60,olympic-size pool, changing rooms,Sports
-VENUE,14,Rumah Universiti,120,seminar space, catering available,Ceremony|Club Meeting|Lecture / Seminar|Workshop
-VENUE,15,Faculty of Creative Arts Theatre,180,stage, lighting, sound system,Concert / Performance|Ceremony|Lecture / Seminar
-BOOKING,1,4,2026-12-01,13:00-15:00,Chess Club,Club Meeting,15,15,Ali Zakaria,012-345 6789,ali.zakaria@siswa.um.edu.my,Weekly meeting,Pending,1796022999495
+STUDENT,26056987@siswa.um.edu.my,26056987,
+STUDENT,26006202@siswa.um.edu.my,26006202,
+ADMIN,26006202@um.edu.my,wongziyu
+STUDENT,26004181@siswa.um.edu.my,26004181,
+ADMIN,26056987@um.edu.my,wang
+ADMIN,26004530@um.edu.my,Lai
+VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting, dual projectors
+VENUE,2,Perdanasiswa Auditorium,500,PA system, A/V equipment
+VENUE,3,Perdanasiswa Lecture Hall,150,projector, PA system
+VENUE,4,Perdanasiswa Meeting Room,30,projector, whiteboard
+VENUE,5,Cube Room,25,whiteboard, discussion seating
+VENUE,6,Seminar Room (Faculty),40,projector, whiteboard
+VENUE,7,Dewan Senduduk,200,projector, sound system
+VENUE,8,Makerspace@UM,20,3D printers, tools
+VENUE,9,UM Arena Stadium,2000,running track, football field
+VENUE,10,UM Field,800,open field, stage setup available
+VENUE,11,Sports Complex - Futsal Court,40,indoor futsal court, floodlights
+VENUE,12,Sports Complex - Basketball Court,40,outdoor court, floodlights
+VENUE,13,UM Swimming Pool,60,olympic-size pool, changing rooms
+VENUE,14,Rumah Universiti,120,seminar space, catering available
+VENUE,15,Faculty of Creative Arts Theatre,180,stage, lighting
+BOOKING,1,4,2026-12-01,13:00-15:00,Chess Club,Club Meeting,15,15,Ali Zakaria,012-345 6789,ali.zakaria@siswa.um.edu.my,Weekly meeting,Pending,1796022999495,
+BOOKING,2,1,2026-11-30,10:00-12:00,worskhop,Lecture / Seminar,100,100,Lai,012345678,26004530@siswa.um.edu.my,for fun,Pending,1796026742238,
+BOOKING,3,6,2026-12-02,10:00-12:00,Poster Test Event,Workshop,30,30,Ali Zakaria,012-9998888,ali.zakaria@siswa.um.edu.my,testing,Approved,1796027283731,uploads/poster-3-1796027283878.png
+CHAT,2,admin,he;llo,1796026794059
+CHAT,2,admin,hi,1796026802293
+CHAT,2,student,hii,1796026814691
+BROADCAST,NEW EVENT: "Poster Test Event" — 2026-12-02; 10:00-12:00 at Seminar Room (Faculty). Open CampusEvent to participate!,1796028051779,3

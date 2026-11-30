@@ -383,6 +383,7 @@ public class CampusEventService {
             + ",\"reason\":" + Json.str(b.getReason())
             + ",\"status\":" + Json.str(b.getStatus())
             + ",\"createdAt\":" + b.getCreatedAt()
+            + ",\"poster\":" + Json.str(b.getPoster())
             + ",\"going\":" + going
             + ",\"chat\":" + chats
             + ",\"participants\":" + parts

@@ -83,10 +83,12 @@ public class FileManager {
                             break;
                         }
                         case "BOOKING":
-                            // format: BOOKING,id,venueId,date,slot,eventName,activity,headcount,paxLimit,organizer,contact,requesterEmail,reason,status,createdAt
-                            store.addBooking(new Booking(Integer.parseInt(f[1]), Integer.parseInt(f[2]),
+                            // format: BOOKING,id,venueId,date,slot,eventName,activity,headcount,paxLimit,organizer,contact,requesterEmail,reason,status,createdAt[,poster]
+                            Booking nb = new Booking(Integer.parseInt(f[1]), Integer.parseInt(f[2]),
                                     f[3], f[4], f[5], f[6], Integer.parseInt(f[7]), Integer.parseInt(f[8]),
-                                    f[9], f[10], f[11], f[12], f[13], Long.parseLong(f[14])));
+                                    f[9], f[10], f[11], f[12], f[13], Long.parseLong(f[14]));
+                            if (f.length > 15 && !f[15].isEmpty()) nb.setPoster(f[15]);
+                            store.addBooking(nb);
                             break;
                         case "PARTICIPATION":
                             store.addParticipation(new Participation(f[1], Integer.parseInt(f[2]),

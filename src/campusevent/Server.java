@@ -23,8 +23,6 @@ public class Server {
     static DataStore store = new DataStore();
     static FileManager files;
     static CampusEventService service;
-    static File webDir = new File("web");
-
     public static void main(String[] args) throws Exception {
         int port = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
         String dataPath = args.length > 1 ? args[1] : "data/campusevent.txt";
@@ -104,6 +102,39 @@ public class Server {
                     field(b, "facilities"), acts);
         });
 
+        // ---- event poster upload: organizer attaches a picture to a booking ----
+        server.createContext("/api/upload-poster", ex -> {
+            try {
+                String body = bodyOf(ex);
+                // body format: bookingId=1&data=data:image/png;base64,....
+                int bookingId = (int) num(field(body, "bookingId"));
+                String data = field(body, "data");
+                if (!data.startsWith("data:image/")) throw new InvalidInputException("Please upload an image file.");
+                String base64 = data.substring(data.indexOf(",") + 1);
+                // size limit ~2 MB
+                if (base64.length() > 2_800_000) throw new InvalidInputException("Image too large (max ~2 MB).");
+                byte[] bytes = java.util.Base64.getDecoder().decode(base64);
+                String ext = data.startsWith("data:image/png") ? "png"
+                           : data.startsWith("data:image/gif") ? "gif" : "jpg";
+                java.io.File dir = new File("web/uploads");
+                if (!dir.exists()) dir.mkdirs();
+                String filename = "poster-" + bookingId + "-" + System.currentTimeMillis() + "." + ext;
+                Files.write(new File(dir, filename).toPath(), bytes);
+                // remember the URL on the booking (file format extended with poster field)
+                Booking b = store.findBooking(bookingId);
+                b.setPoster("uploads/" + filename);
+                files.save(store);
+                sendJson(ex, "{\"poster\":\"" + b.getPoster() + "\"}");
+            } catch (CampusEventException e) {
+                sendJson(ex, "{\"error\":" + Json.str(e.getMessage()) + "}", 400);
+            } catch (Exception e) {
+                sendJson(ex, "{\"error\":" + Json.str("Upload failed: " + e.getMessage()) + "}", 500);
+            }
+        });
+
+        // ---- uploads served as static files ----
+        server.createContext("/uploads/", new StaticHandler("web"));
+
         // ---- static frontend ----
         server.createContext("/", new StaticHandler());
 
@@ -178,12 +209,17 @@ public class Server {
         catch (Exception e) { return s; }
     }
 
-    /** Serves index.html, sw.js, manifest.json, icon.svg from ./web with no-cache. */
+    /** Serves index.html, sw.js, manifest.json, icon and uploaded posters with no-cache. */
     static class StaticHandler implements HttpHandler {
+        private final File baseDir;
+        StaticHandler() { this.baseDir = new File("web"); }
+        StaticHandler(String base) { this.baseDir = new File(base); }
         public void handle(HttpExchange ex) throws IOException {
             String path = ex.getRequestURI().getPath();
             if (path.equals("/") || path.isEmpty()) path = "/index.html";
-            File f = new File(webDir, path);
+            // strip leading slash so File(baseDir, path) stays inside the base folder
+            while (path.startsWith("/")) path = path.substring(1);
+            File f = new File(baseDir, path);
             if (!f.exists() || f.isDirectory()) {
                 byte[] msg = "Not found".getBytes(StandardCharsets.UTF_8);
                 ex.sendResponseHeaders(404, msg.length);
@@ -195,6 +231,9 @@ public class Server {
                         : name.endsWith(".js")   ? "application/javascript; charset=utf-8"
                         : name.endsWith(".json") ? "application/json; charset=utf-8"
                         : name.endsWith(".svg")  ? "image/svg+xml"
+                        : name.endsWith(".png")  ? "image/png"
+                        : name.endsWith(".jpg") || name.endsWith(".jpeg") ? "image/jpeg"
+                        : name.endsWith(".gif")  ? "image/gif"
                         : "application/octet-stream";
             byte[] out = Files.readAllBytes(f.toPath());
             ex.getResponseHeaders().set("Content-Type", type);

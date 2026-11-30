@@ -500,6 +500,15 @@ function notify(text) {
 }
 function nextId(arr){ return arr.length ? Math.max(...arr.map(x=>x.id)) + 1 : 1; }
 
+/* ---------- poster preview in booking form ---------- */
+document.addEventListener("change", e => {
+  if (e.target && e.target.id === "bfPoster" && e.target.files && e.target.files[0]) {
+    const preview = $("bfPosterPreview");
+    preview.src = URL.createObjectURL(e.target.files[0]);
+    preview.style.display = "block";
+  }
+});
+
 /* ---------- navigation ---------- */
 document.querySelectorAll("nav button").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -523,7 +532,7 @@ function toggleNotifPanel(e){
   renderNotifs();
 }
 function renderBell(){
-  let count = bookings.filter(b => b.status === "pending").length;
+  let count = bookings.filter(b => (b.status||"").toLowerCase() === "pending").length;
   if (session) {
     const myUnread = userNotifs.filter(n => n.email === session.email).length;
     const seen = JSON.parse(localStorage.getItem("um_seen_" + session.email) || "[]").length;
@@ -577,7 +586,7 @@ function renderVenues(){
       <h3 style="margin-top:8px">${v.name}</h3>
       <div class="venue-meta">
         <span>👥 ${v.capacity} seats</span>
-        <span>📅 ${bookingsFor(v.id).filter(b=>b.status==="approved").length} upcoming bookings</span>
+        <span>📅 ${bookingsFor(v.id).filter(b=>(b.status||"").toLowerCase()==="approved").length} upcoming bookings</span>
       </div>
       <div class="venue-facilities">🛠 ${v.facilities}</div>
       <div class="hint">Tap to view schedule &amp; book a time</div>
@@ -597,7 +606,7 @@ function openVenueDay(venueId, date){
 }
 function renderVenueDayModal(venueId, date){
   const v = venueById(venueId);
-  const dayBookings = bookings.filter(b => b.venueId === venueId && b.date === date && b.status !== "rejected");
+  const dayBookings = bookings.filter(b => b.venueId === venueId && b.date === date && (b.status||"").toLowerCase() !== "rejected");
   const slotHtml = TIME_SLOTS.map(s => {
     const b = dayBookings.find(x => x.slot === s);
     if (b) {
@@ -634,6 +643,9 @@ function openBookForm(venueId, date, slot){
     <input id="bfPaxLimit" type="number" min="1" placeholder="e.g. 150">
     <label>Why do you need this venue?</label>
     <textarea id="bfReason" rows="3" placeholder="Describe your event and why this venue is suitable — helps the admin approve faster."></textarea>
+    <label>Event picture (poster/flyer) — participants will see it</label>
+    <input id="bfPoster" type="file" accept="image/png,image/jpeg,image/gif">
+    <img id="bfPosterPreview" style="display:none; max-width:100%; max-height:180px; border-radius:8px; margin-top:8px" alt="preview">
     <p class="hint">Your request will be sent to the admin. The admin can reply to you in the chat.</p>
     <button class="btn" onclick="submitBooking(${venueId},'${date}','${slot}')">📨 Submit Request</button>
     <button class="btn secondary" onclick="renderVenueDayModal(${venueId},'${date}')">← Back</button>
@@ -652,11 +664,24 @@ async function submitBooking(venueId, date, slot){
   if (!/^[0-9+()\-.\s]{7,}$/.test(contact)) { toast("Contact number looks invalid (e.g. 012-345 6789)."); return; }
   if (!paxLimit || paxLimit < 1) { toast("Please set a participant limit for joining students."); return; }
   try {
-    await api("/api/bookings/create", {
+    const created = await api("/api/bookings/create", {
       venueId, date, slot, eventName: name, activity,
       headcount: paxLimit, paxLimit, organizer: org, contact,
       requesterEmail: session ? session.email : "", reason
     });
+    // upload the event picture if one was chosen
+    const fileInput = $("bfPoster");
+    if (fileInput.files && fileInput.files[0]) {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = reject;
+        r.readAsDataURL(fileInput.files[0]);
+      });
+      try {
+        await api("/api/upload-poster", { bookingId: created.id, data: dataUrl });
+      } catch (upErr) { toast("Picture too big or failed: " + upErr.message); }
+    }
     await refreshState();
     notify(`📨 Request submitted: "${name}" on ${prettyDate(date)} ${slot}.`);
     toast("Booking request submitted! Waiting for admin approval.");
@@ -782,7 +807,7 @@ function openProfileModal(){
 
 /* ---------- discover events / participate ---------- */
 function confirmedEvents(){
-  return bookings.filter(b => b.status === "approved" && b.date >= todayStr())
+  return bookings.filter(b => (b.status||"").toLowerCase() === "approved" && b.date >= todayStr())
                  .sort((a,b) => (a.date + a.slot).localeCompare(b.date + b.slot));
 }
 function joinedCount(id){
@@ -806,8 +831,10 @@ function renderDiscover(){
     const full = going >= limit;
     const joined = isJoined(b.id);
     const pct = Math.min(100, Math.round(going / limit * 100));
+    const posterImg = b.poster ? `<img src="/${b.poster}" alt="${b.eventName} poster" style="width:100%; max-height:200px; object-fit:cover; border-radius:8px; margin-top:8px">` : "";
     return `<div class="rec-card event-card">
       <span class="badge approved">${b.activity}</span>
+      ${posterImg}
       <h3 style="margin-top:6px">${b.eventName}</h3>
       <p class="hint" style="margin-top:0">📅 ${prettyDate(b.date)} · ⏰ ${b.slot} · 📍 ${v ? v.name : "?"} · by ${b.organizer}</p>
       <div class="pax-bar-wrap" title="${going} of ${limit} places taken">
@@ -940,7 +967,7 @@ function checkReminders(){
   if (!session) return;
   const tomorrow = fmtDate(new Date(Date.now() + 86400000));
   bookings.forEach(b => {
-    if (b.status === "approved" && b.date === tomorrow && isJoined(b.id)) {
+    if ((b.status||"").toLowerCase() === "approved" && b.date === tomorrow && isJoined(b.id)) {
       const v = venueById(b.venueId);
       const key = "um_reminded_" + session.email + "_" + b.id;
       if (!localStorage.getItem(key)) {
@@ -1027,28 +1054,28 @@ function renderCalendar(){
   const dows = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
   const html = dows.map(d => `<div class="cal-dow">${d}</div>`).join("") + cells.map(c => {
     if (c.other) return `<div class="cal-day other"><strong>${c.d}</strong></div>`;
-    const evs = bookings.filter(b => b.date === c.key && b.status !== "rejected");
+    const evs = bookings.filter(b => b.date === c.key && (b.status||"").toLowerCase() !== "rejected");
     const isToday = c.key === todayStr();
-    const myJoined = session ? bookings.filter(b => b.date === c.key && b.status === "approved" && isJoined(b.id)) : [];
+    const myJoined = session ? bookings.filter(b => b.date === c.key && (b.status||"").toLowerCase() === "approved" && isJoined(b.id)) : [];
     const showEvs = myJoined.length ? [...myJoined.map(b => ({...b, joined: true})),
       ...evs.filter(b => !myJoined.some(m => m.id === b.id)).slice(0, 3 - Math.min(3, myJoined.length))] : evs.slice(0, 3);
     return `<div class="cal-day ${isToday?'today':''}" onclick="openDayDetail('${c.key}')">
       <strong>${c.d}</strong>
-      ${showEvs.map(e => `<div class="cal-event ${e.joined ? 'joined' : e.status}">${e.slot.startsWith('08')?'08':e.slot.split('-')[0]} ${e.eventName}</div>`).join("")}
+      ${showEvs.map(e => `<div class="cal-event ${e.joined ? 'joined' : (e.status||'').toLowerCase()}">${e.slot.startsWith('08')?'08':e.slot.split('-')[0]} ${e.eventName}</div>`).join("")}
       ${evs.length > 3 ? `<div class="hint">+${evs.length-3} more</div>` : ""}
     </div>`;
   }).join("");
   $("calGrid").innerHTML = html;
 }
 function openDayDetail(date){
-  const evs = bookings.filter(b => b.date === date && b.status !== "rejected");
+  const evs = bookings.filter(b => b.date === date && (b.status||"").toLowerCase() !== "rejected");
   const venueNames = evs.map(e => {
     const v = venueById(e.venueId);
     const joined = session && isJoined(e.id);
-    return `<div class="rec-card"><span class="badge ${e.status}">${e.status}</span>
+    return `<div class="rec-card"><span class="badge ${(e.status||"").toLowerCase()}">${e.status}</span>
       <h3 style="margin-top:6px">${e.eventName}</h3>
       <p class="hint" style="margin-top:0">${v ? v.name : "?"} · ${e.slot} · 👥 ${e.headcount} · ${e.organizer}</p>
-      ${e.status === "approved" ? (joined
+      ${(e.status||"").toLowerCase() === "approved" ? (joined
         ? '<button class="btn sm danger" onclick="openLeaveModal(' + e.id + ')">✓ Going — request to leave</button>'
         : '<button class="btn sm success" onclick="openJoinModal(' + e.id + ')">🙌 Participate</button>') : ""}
     </div>`;
@@ -1075,8 +1102,8 @@ function renderMyBookings(){
           ${b.reason ? `<div class="reason-block">💬 <b>Your reason:</b> ${b.reason}</div>` : ""}</td>
         <td>${v ? v.name : "?"}</td>
         <td>${prettyDate(b.date)}<br><small>${b.slot}</small></td>
-        <td><span class="badge ${b.status}">${b.status}</span></td>
-        <td>${b.status === "pending" ? `<button class="btn sm danger" onclick="cancelBooking(${b.id})">Cancel</button>` : ""}
+        <td><span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></td>
+        <td>${(b.status||"").toLowerCase() === "pending" ? `<button class="btn sm danger" onclick="cancelBooking(${b.id})">Cancel</button>` : ""}
           <button class="btn sm secondary" onclick="openChatModal(${b.id}, 'student')">💬 Admin chat${unreadAdmin ? ` (${unreadAdmin})` : ""}</button></td>
       </tr>`;
     }).join("")}</table>` : '<div class="empty">You have no booking requests yet. Try "Find a Venue"!</div>';
@@ -1093,8 +1120,8 @@ function cancelBooking(id){
 
 /* ---------- admin ---------- */
 function renderAdmin(){
-  const pending = bookings.filter(b => b.status === "pending").sort((a,b) => a.createdAt - b.createdAt);
-  const decided = bookings.filter(b => b.status !== "pending").sort((a,b) => b.createdAt - a.createdAt).slice(0, 20);
+  const pending = bookings.filter(b => (b.status||"").toLowerCase() === "pending").sort((a,b) => a.createdAt - b.createdAt);
+  const decided = bookings.filter(b => (b.status||"").toLowerCase() !== "pending").sort((a,b) => b.createdAt - a.createdAt).slice(0, 20);
   const row = b => {
     const v = venueById(b.venueId);
     const requester = b.requesterEmail ? `${b.organizer} (${b.requesterEmail})` : b.organizer;
@@ -1108,8 +1135,8 @@ function renderAdmin(){
       </td>
       <td>${v ? v.name : "?"}</td>
       <td>${prettyDate(b.date)}<br><small>${b.slot}</small></td>
-      <td><span class="badge ${b.status}">${b.status}</span></td>
-      <td>${b.status === "pending" ? `
+      <td><span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></td>
+      <td>${(b.status||"").toLowerCase() === "pending" ? `
         <button class="btn sm success" onclick="decide(${b.id},'approved')">✓ Approve</button>
         <button class="btn sm danger" onclick="decide(${b.id},'rejected')">✕ Reject</button>
         <button class="btn sm secondary" onclick="openChatModal(${b.id}, 'admin')">💬 Reply</button>` : `
@@ -1140,7 +1167,7 @@ function renderChatModal(bookingId, role){
     || '<div class="empty">No messages yet. Say hello!</div>';
   openModal(`
     <h2>💬 ${b.eventName}</h2>
-    <p class="hint" style="margin-top:0">${v ? v.name : "?"} · ${prettyDate(b.date)} ${b.slot} · <span class="badge ${b.status}">${b.status}</span></p>
+    <p class="hint" style="margin-top:0">${v ? v.name : "?"} · ${prettyDate(b.date)} ${b.slot} · <span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></p>
     ${b.reason ? `<div class="reason-block">💬 <b>Reason:</b> ${b.reason}</div>` : ""}
     <div class="chat-box" id="chatBox">${msgs}</div>
     <div class="chat-input-row">

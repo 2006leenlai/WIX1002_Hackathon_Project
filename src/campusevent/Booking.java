@@ -22,6 +22,7 @@ public class Booking {
     private String reason;
     private String status;
     private long createdAt;
+    private String poster;     // path to the uploaded event picture (e.g. uploads/poster-1-...png), may be null
 
     public Booking(int id, int venueId, String date, String slot, String eventName,
                    String activity, int headcount, int paxLimit, String organizer,
@@ -40,6 +41,7 @@ public class Booking {
         this.reason = reason;
         this.status = status;
         this.createdAt = createdAt;
+        this.poster = "";
     }
 
     public int getId() { return id; }
@@ -56,6 +58,8 @@ public class Booking {
     public String getReason() { return reason; }
     public String getStatus() { return status; }
     public long getCreatedAt() { return createdAt; }
+    public String getPoster() { return poster == null ? "" : poster; }
+    public void setPoster(String poster) { this.poster = poster; }
 
     public void setStatus(String status) { this.status = status; }
 
@@ -70,6 +74,6 @@ public class Booking {
         return "BOOKING," + id + "," + venueId + "," + date + "," + slot + ","
              + eventName + "," + activity + "," + headcount + "," + paxLimit + ","
              + organizer + "," + contact + "," + requesterEmail + "," + reason.replace(",", ";") + ","
-             + status + "," + createdAt;
+             + status + "," + createdAt + "," + (poster == null ? "" : poster);
     }
 }
