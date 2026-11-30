@@ -71,7 +71,9 @@ public class FileManager {
                 try {
                     switch (f[0]) {
                         case "STUDENT":
-                            store.addUser(new Student(f[1], f[2], f[3]));
+                            Student st = new Student(f[1], f[2], f[3]);
+                            if (f.length > 4) st.setOrganizerStatus(f[4]);
+                            store.addUser(st);
                             break;
                         case "ADMIN":
                             store.addUser(new Admin(f[1], f[2]));

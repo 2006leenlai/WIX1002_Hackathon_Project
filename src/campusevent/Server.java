@@ -132,6 +132,16 @@ public class Server {
             }
         });
 
+        route(server, "/api/organizer/apply", ex -> {
+            String b = bodyOf(ex);
+            return service.applyOrganizer(field(b, "email"));
+        });
+        route(server, "/api/organizer/decide", ex -> {
+            String b = bodyOf(ex);
+            return service.decideOrganizer(field(b, "email"), bool(field(b, "approve")));
+        });
+        route(server, "/api/organizer/applications", ex -> service.organizerApplicationsJson());
+
         // ---- uploads served as static files ----
         server.createContext("/uploads/", new StaticHandler("web"));
 
