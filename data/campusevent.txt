@@ -1,14 +1,15 @@
 ADMIN,admin@um.edu.my,System Admin
-STUDENT,26004530@siswa.um.edu.my,26004530,,
-STUDENT,26056987@siswa.um.edu.my,26056987,,
+STUDENT,26004530@siswa.um.edu.my,26004530,,pending
+STUDENT,26056987@siswa.um.edu.my,26056987,,pending
 STUDENT,26006202@siswa.um.edu.my,26006202,,
 ADMIN,26006202@um.edu.my,wongziyu
-STUDENT,26004181@siswa.um.edu.my,26004181,,
+STUDENT,26004181@siswa.um.edu.my,26004181,,pending
 ADMIN,26056987@um.edu.my,wang
 ADMIN,26004530@um.edu.my,Lai
 STUDENT,ali.zakaria@siswa.um.edu.my,Ali Zakaria,,approved
 STUDENT,blocked.student@siswa.um.edu.my,Blocked,,
 ADMIN,26004181@um.edu.my,FOONG CHI SAN
+ADMIN,dr.aminah@um.edu.my,Dr. Aminah Rosli
 VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting, dual projectors
 VENUE,2,Perdanasiswa Auditorium,500,PA system, A/V equipment
 VENUE,3,Perdanasiswa Lecture Hall,150,projector, PA system
@@ -25,10 +26,23 @@ VENUE,13,UM Swimming Pool,60,olympic-size pool, changing rooms
 VENUE,14,Rumah Universiti,120,seminar space, catering available
 VENUE,15,Faculty of Creative Arts Theatre,180,stage, lighting
 BOOKING,1,4,2026-12-01,13:00-15:00,Chess Club,Club Meeting,15,15,Ali Zakaria,012-345 6789,ali.zakaria@siswa.um.edu.my,Weekly meeting,Approved,1796022999495,
-BOOKING,2,1,2026-11-30,10:00-12:00,worskhop,Lecture / Seminar,100,100,Lai,012345678,26004530@siswa.um.edu.my,for fun,Pending,1796026742238,
+BOOKING,2,1,2026-11-30,10:00-12:00,worskhop,Lecture / Seminar,100,100,Lai,012345678,26004530@siswa.um.edu.my,for fun,Approved,1796026742238,
 BOOKING,3,6,2026-12-02,10:00-12:00,Poster Test Event,Workshop,30,30,Ali Zakaria,012-9998888,ali.zakaria@siswa.um.edu.my,testing,Approved,1796027283731,uploads/poster-3-1796027283878.png
-BOOKING,4,2,2026-11-30,08:00-10:00,fun talk,Lecture / Seminar,150,150,FSKTM,0123533333,26004530@siswa.um.edu.my,for fun,Pending,1796028445933,uploads/poster-4-1796028445947.jpg
+BOOKING,4,2,2026-11-30,08:00-10:00,fun talk,Lecture / Seminar,150,150,FSKTM,0123533333,26004530@siswa.um.edu.my,for fun,Approved,1796028445933,uploads/poster-4-1796028445947.jpg
 BOOKING,5,5,2026-12-03,13:00-15:00,OrgFlowTest,Study Group,10,10,Ali,012-3334444,ali.zakaria@siswa.um.edu.my,t,Pending,1796028724584,
+PARTICIPATION,26004181@siswa.um.edu.my,1,26004181,fsktm,1796029971376,false
+PARTICIPATION,26004181@siswa.um.edu.my,3,26004181,fsktm,1796029995601,false
+PARTICIPATION,26004181@siswa.um.edu.my,4,26004181,fsktm,1796030542101,false
+PARTICIPATION,26056987@siswa.um.edu.my,4,26056987,fsktm,1796030622204,false
+PARTICIPATION,26056987@siswa.um.edu.my,2,26056987,gew,1796030633781,false
+PARTICIPATION,26056987@siswa.um.edu.my,1,26056987,gwog,1796030646329,false
+PARTICIPATION,26004530@siswa.um.edu.my,4,26004530,FSKTM,1796030853942,false
+LEAVEREQ,1,1,26056987@siswa.um.edu.my,26056987,gvftasxuifvykl,pending,1796030736329
+LEAVEREQ,2,2,26004181@siswa.um.edu.my,26004181,i have no time,approved,1796030752080
+LEAVEREQ,3,2,26004181@siswa.um.edu.my,26004181,i have no time,approved,1796030754829
+LEAVEREQ,4,2,26004181@siswa.um.edu.my,26004181,i have no time,approved,1796030757909
+LEAVEREQ,5,4,26056987@siswa.um.edu.my,26056987,ygyiafcol,pending,1796031206402
+LEAVEREQ,6,4,26056987@siswa.um.edu.my,26056987,ygyiafcol,pending,1796031216013
 CHAT,2,admin,he;llo,1796026794059
 CHAT,2,admin,hi,1796026802293
 CHAT,2,student,hii,1796026814691
@@ -36,5 +50,13 @@ CHAT,4,admin,hi,1796028510929
 CHAT,1,admin,Hi Ali; your booking is being reviewed. Please confirm the number of chairs you need.,1796028746044
 CHAT,1,admin,hi,1796028759493
 CHAT,2,student,Hello! I have a question about the room setup.,1796028947812
+CHAT,3,admin,hi,1796029310327
+CHAT,2,admin,hello,1796029995160
+CHAT,2,admin,hi,1796030046491
+CHAT,2,admin,hi who are you,1796030152364
+CHAT,1,admin,Staff here — your messages appear on the right; mine on the left from your view.,1796031139179
+CHAT,1,student,Student view — my messages on the right now!,1796031186395
 BROADCAST,NEW EVENT: "Poster Test Event" — 2026-12-02; 10:00-12:00 at Seminar Room (Faculty). Open CampusEvent to participate!,1796028051779,3
 BROADCAST,NEW EVENT: "Chess Club" — 2026-12-01; 13:00-15:00 at Perdanasiswa Meeting Room. Open CampusEvent to participate!,1796028777350,1
+BROADCAST,NEW EVENT: "worskhop" — 2026-11-30; 10:00-12:00 at Dewan Tunku Canselor (DTC). Open CampusEvent to participate!,1796030303765,2
+BROADCAST,NEW EVENT: "fun talk" — 2026-11-30; 08:00-10:00 at Perdanasiswa Auditorium. Open CampusEvent to participate!,1796030306816,4

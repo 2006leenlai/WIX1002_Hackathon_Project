@@ -1278,7 +1278,7 @@ function renderChatModal(bookingId, role){
     <div class="chat-box" id="chatBox">${msgs}</div>
     <div class="chat-input-row">
       <input id="chatInput" placeholder="${role === "admin" ? "Reply to the requester…" : "Message the admin…"}">
-      <button class="btn sm" onclick="sendChat(${bookingId}, '${role}')">Send</button>
+      <button class="btn sm" title="Send" onclick="sendChat(${bookingId}, '${role}')">➤</button>
     </div>
   `);
   const box = $("chatBox"); box.scrollTop = box.scrollHeight;
