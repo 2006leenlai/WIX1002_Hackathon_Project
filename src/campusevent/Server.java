@@ -41,7 +41,14 @@ public class Server {
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
 
         // ---- API (all logic in Java) ----
-        route(server, "/api/state", ex -> service.fullStateJson());
+        route(server, "/api/state", ex -> {
+            // viewer identity decides which private chats are visible (requester or staff)
+            String q = ex.getRequestURI().getQuery();
+            String email = queryParam(q, "email");
+            String role = queryParam(q, "role");
+            boolean isStaff = "ADMIN".equalsIgnoreCase(role);
+            return service.fullStateJson(email, isStaff);
+        });
         route(server, "/api/login", ex -> {
             String body = bodyOf(ex);
             return service.login(field(body, "email"), field(body, "name"), field(body, "course"));
@@ -195,6 +202,16 @@ public class Server {
     }
 
     /** Extremely small body parser for flat "key=value&..." bodies (no libraries). */
+    static String queryParam(String query, String key) {
+        if (query == null) return "";
+        for (String p : query.split("&")) {
+            int eq = p.indexOf('=');
+            if (eq < 0) continue;
+            if (urlDecode(p.substring(0, eq)).equals(key)) return urlDecode(p.substring(eq + 1));
+        }
+        return "";
+    }
+
     static String field(String body, String key) {
         if (body == null) return "";
         // values are URL-encoded by the frontend; keys sorted isn't required

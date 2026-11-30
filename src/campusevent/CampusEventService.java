@@ -215,7 +215,7 @@ public class CampusEventService {
                 requesterEmail, reason == null ? "" : reason.trim(), Booking.PENDING, System.currentTimeMillis());
         store.addBooking(b);
         persist();
-        return bookingJson(b);
+        return bookingJson(b, requesterEmail, false);
     }
 
     private boolean isValidSlot(String slot) {
@@ -242,7 +242,7 @@ public class CampusEventService {
             }
         }
         persist();
-        return bookingJson(b);
+        return bookingJson(b, null, true);
     }
 
     // ---------------- participation ----------------
@@ -391,17 +391,23 @@ public class CampusEventService {
 
     // ---------------- JSON of the whole state for the frontend ----------------
 
-    public String bookingJson(Booking b) {
+    /** Viewer email: chat is PRIVATE — only the booking's requester and staff can see it. */
+    public String bookingJson(Booking b, String viewerEmail, boolean viewerIsStaff) {
         StringBuilder chats = new StringBuilder("[");
-        boolean first = true;
-        for (int i = 0; i < store.getChatCount(); i++) {
-            ChatMessage c = store.getChats()[i];
-            if (c.getBookingId() != b.getId()) continue;
-            if (!first) chats.append(",");
-            chats.append("{\"from\":").append(Json.str(c.getFrom()))
-                 .append(",\"text\":").append(Json.str(c.getText()))
-                 .append(",\"at\":").append(c.getAt()).append("}");
-            first = false;
+        boolean allowed = viewerEmail != null && (
+            (b.getRequesterEmail() != null && b.getRequesterEmail().equalsIgnoreCase(viewerEmail))
+            || viewerIsStaff);
+        if (allowed) {
+            boolean first = true;
+            for (int i = 0; i < store.getChatCount(); i++) {
+                ChatMessage c = store.getChats()[i];
+                if (c.getBookingId() != b.getId()) continue;
+                if (!first) chats.append(",");
+                chats.append("{\"from\":").append(Json.str(c.getFrom()))
+                     .append(",\"text\":").append(Json.str(c.getText()))
+                     .append(",\"at\":").append(c.getAt()).append("}");
+                first = false;
+            }
         }
         chats.append("]");
         int going = store.countParticipations(b.getId());
@@ -453,7 +459,7 @@ public class CampusEventService {
             + "}";
     }
 
-    public String fullStateJson() {
+    public String fullStateJson(String viewerEmail, boolean viewerIsStaff) {
         StringBuilder sb = new StringBuilder("{");
         // venues
         sb.append("\"venues\":[");
@@ -468,11 +474,11 @@ public class CampusEventService {
               .append("}");
         }
         sb.append("]");
-        // bookings
+        // bookings (chat filtered per viewer for privacy)
         sb.append(",\"bookings\":[");
         for (int i = 0; i < store.getBookingCount(); i++) {
             if (i > 0) sb.append(",");
-            sb.append(bookingJson(store.getBookings()[i]));
+            sb.append(bookingJson(store.getBookings()[i], viewerEmail, viewerIsStaff));
         }
         sb.append("]");
         // broadcasts

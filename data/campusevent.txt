@@ -3,7 +3,7 @@ STUDENT,26004530@siswa.um.edu.my,26004530,,pending
 STUDENT,26056987@siswa.um.edu.my,26056987,,pending
 STUDENT,26006202@siswa.um.edu.my,26006202,,
 ADMIN,26006202@um.edu.my,wongziyu
-STUDENT,26004181@siswa.um.edu.my,26004181,,pending
+STUDENT,26004181@siswa.um.edu.my,26004181,,approved
 ADMIN,26056987@um.edu.my,wang
 ADMIN,26004530@um.edu.my,Lai
 STUDENT,ali.zakaria@siswa.um.edu.my,Ali Zakaria,,approved
@@ -33,16 +33,16 @@ BOOKING,5,5,2026-12-03,13:00-15:00,OrgFlowTest,Study Group,10,10,Ali,012-3334444
 PARTICIPATION,26004181@siswa.um.edu.my,1,26004181,fsktm,1796029971376,false
 PARTICIPATION,26004181@siswa.um.edu.my,3,26004181,fsktm,1796029995601,false
 PARTICIPATION,26004181@siswa.um.edu.my,4,26004181,fsktm,1796030542101,false
-PARTICIPATION,26056987@siswa.um.edu.my,4,26056987,fsktm,1796030622204,false
 PARTICIPATION,26056987@siswa.um.edu.my,2,26056987,gew,1796030633781,false
 PARTICIPATION,26056987@siswa.um.edu.my,1,26056987,gwog,1796030646329,false
 PARTICIPATION,26004530@siswa.um.edu.my,4,26004530,FSKTM,1796030853942,false
+PARTICIPATION,26004530@siswa.um.edu.my,2,26004530,FSKTM,1796031534075,false
 LEAVEREQ,1,1,26056987@siswa.um.edu.my,26056987,gvftasxuifvykl,pending,1796030736329
 LEAVEREQ,2,2,26004181@siswa.um.edu.my,26004181,i have no time,approved,1796030752080
 LEAVEREQ,3,2,26004181@siswa.um.edu.my,26004181,i have no time,approved,1796030754829
 LEAVEREQ,4,2,26004181@siswa.um.edu.my,26004181,i have no time,approved,1796030757909
-LEAVEREQ,5,4,26056987@siswa.um.edu.my,26056987,ygyiafcol,pending,1796031206402
-LEAVEREQ,6,4,26056987@siswa.um.edu.my,26056987,ygyiafcol,pending,1796031216013
+LEAVEREQ,5,4,26056987@siswa.um.edu.my,26056987,ygyiafcol,approved,1796031206402
+LEAVEREQ,6,4,26056987@siswa.um.edu.my,26056987,ygyiafcol,rejected,1796031216013
 CHAT,2,admin,he;llo,1796026794059
 CHAT,2,admin,hi,1796026802293
 CHAT,2,student,hii,1796026814691
@@ -56,6 +56,8 @@ CHAT,2,admin,hi,1796030046491
 CHAT,2,admin,hi who are you,1796030152364
 CHAT,1,admin,Staff here — your messages appear on the right; mine on the left from your view.,1796031139179
 CHAT,1,student,Student view — my messages on the right now!,1796031186395
+CHAT,2,admin,holoooo,1796031711109
+CHAT,2,admin,holoooo,1796031712534
 BROADCAST,NEW EVENT: "Poster Test Event" — 2026-12-02; 10:00-12:00 at Seminar Room (Faculty). Open CampusEvent to participate!,1796028051779,3
 BROADCAST,NEW EVENT: "Chess Club" — 2026-12-01; 13:00-15:00 at Perdanasiswa Meeting Room. Open CampusEvent to participate!,1796028777350,1
 BROADCAST,NEW EVENT: "worskhop" — 2026-11-30; 10:00-12:00 at Dewan Tunku Canselor (DTC). Open CampusEvent to participate!,1796030303765,2

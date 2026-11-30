@@ -497,7 +497,10 @@ async function api(path, params) {
   return data;
 }
 async function refreshState() {
-  const res = await fetch("/api/state");
+  // viewer identity: the Java backend only includes chats we are allowed to see
+  const email = session ? encodeURIComponent(session.email) : "";
+  const role = session ? encodeURIComponent(session.role || "") : "";
+  const res = await fetch(`/api/state?email=${email}&role=${role}`);
   const s = await res.json();
   venues = s.venues;
   bookings = s.bookings;
