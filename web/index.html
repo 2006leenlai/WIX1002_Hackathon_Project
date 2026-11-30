@@ -215,11 +215,11 @@
     border-radius: 10px; position: relative; box-shadow: 0 1px 1px rgba(0,0,0,0.12);
     word-wrap: break-word;
   }
-  .chat-msg.student {
+  .chat-msg.mine {
     background: #dcf8c6; color: #111; align-self: flex-end;
     border-bottom-right-radius: 2px;
   }
-  .chat-msg.admin {
+  .chat-msg.theirs {
     background: #ffffff; color: #111; align-self: flex-start;
     border-bottom-left-radius: 2px;
   }
@@ -1201,7 +1201,8 @@ function renderChatModal(bookingId, role){
     const ticks = mine ? " ✓✓" : "";
     const showDay = idx === 0 || new Date(m.at).toDateString() !== new Date(b.chat[idx-1].at).toDateString();
     const dayDivider = showDay ? `<div class="chat-day-divider">${new Date(m.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</div>` : "";
-    return `${dayDivider}<div class="chat-msg ${m.from}">${senderLabel}${m.text}<time>${timeStr}${ticks}</time></div>`;
+    const side = mine ? "mine" : "theirs";
+    return `${dayDivider}<div class="chat-msg ${side}">${senderLabel}${m.text}<time>${timeStr}${ticks}</time></div>`;
   }).join("")
     || '<div class="empty" style="background:rgba(255,255,255,0.7); border-radius:8px;">No messages yet. Say hello! 💬</div>';
   openModal(`
@@ -1210,7 +1211,8 @@ function renderChatModal(bookingId, role){
     ${b.reason ? `<div class="reason-block">💬 <b>Reason:</b> ${b.reason}</div>` : ""}
     <div class="chat-box" id="chatBox">${msgs}</div>
     <div class="chat-input-row">
-      <input id="chatInput" placeholder="${role === "admin" ? "Reply to the requester…" : "Message the admin…"}">
+      <input id="chatInput" placeholder="${role === "admin" ? "Reply to the requester…" : "Message the admin…"}"
+             onkeydown="if(event.key==='Enter'){event.preventDefault();sendChat(${bookingId},'${role}');}">
       <button class="btn sm" title="Send" onclick="sendChat(${bookingId}, '${role}')">➤</button>
     </div>
   `);
@@ -1223,7 +1225,9 @@ async function sendChat(bookingId, role){
   if (!b || !text) return;
   try {
     await api("/api/chat", { bookingId, from: role === "admin" ? "admin" : "student", text });
-    await refreshState();
+    // fast path: append locally instead of re-fetching the whole state
+    b.chat = b.chat || [];
+    b.chat.push({ from: role === "admin" ? "admin" : "student", text, at: Date.now() });
     if (role === "admin") notifyUser(`💬 Admin replied to "${b.eventName}": "${text}"`);
     else notify(`💬 New message from ${b.organizer} about "${b.eventName}": "${text}"`);
     renderChatModal(bookingId, role); renderBell();

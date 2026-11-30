@@ -38,12 +38,18 @@ PARTICIPATION,26056987@siswa.um.edu.my,2,26056987,gew,1796030633781,false
 PARTICIPATION,26056987@siswa.um.edu.my,1,26056987,gwog,1796030646329,false
 PARTICIPATION,26004530@siswa.um.edu.my,4,26004530,FSKTM,1796030853942,false
 PARTICIPATION,26004530@siswa.um.edu.my,2,26004530,FSKTM,1796031534075,false
+PARTICIPATION,26006202@um.edu.my,4,wongziyu,fsktm,1796032743449,false
 LEAVEREQ,1,1,26056987@siswa.um.edu.my,26056987,gvftasxuifvykl,pending,1796030736329
 LEAVEREQ,2,2,26004181@siswa.um.edu.my,26004181,i have no time,approved,1796030752080
 LEAVEREQ,3,2,26004181@siswa.um.edu.my,26004181,i have no time,approved,1796030754829
 LEAVEREQ,4,2,26004181@siswa.um.edu.my,26004181,i have no time,approved,1796030757909
 LEAVEREQ,5,4,26056987@siswa.um.edu.my,26056987,ygyiafcol,approved,1796031206402
 LEAVEREQ,6,4,26056987@siswa.um.edu.my,26056987,ygyiafcol,rejected,1796031216013
+LEAVEREQ,7,4,26006202@siswa.um.edu.my,26006202,halo im lazy,approved,1796032662555
+LEAVEREQ,8,4,26006202@siswa.um.edu.my,26006202,halo im lazy,approved,1796032663347
+LEAVEREQ,9,4,26006202@siswa.um.edu.my,26006202,halo im lazy,pending,1796032665067
+LEAVEREQ,10,4,26006202@siswa.um.edu.my,26006202,halo im lazy,pending,1796032667377
+LEAVEREQ,11,4,26006202@siswa.um.edu.my,26006202,halo im lazy,pending,1796032670590
 CHAT,2,admin,he;llo,1796026794059
 CHAT,2,admin,hi,1796026802293
 CHAT,2,student,hii,1796026814691
@@ -117,6 +123,18 @@ CHAT,4,student,hi,1796032403095
 CHAT,4,student,hi,1796032408621
 CHAT,4,student,hi,1796032411651
 CHAT,4,student,hi,1796032411972
+CHAT,4,admin,123,1796032505424
+CHAT,4,admin,123,1796032507796
+CHAT,4,admin,123,1796032508933
+CHAT,4,admin,123,1796032509859
+CHAT,4,admin,123,1796032511560
+CHAT,2,admin,u8dwdgfqi,1796032520015
+CHAT,2,admin,ghcvady,1796032564113
+CHAT,4,student,hi,1796032741122
+CHAT,1,student,timing test message,1796033596714
+CHAT,1,student,api test,1796034302445
+CHAT,1,student,direct curl,1796040080535
+CHAT,1,student,final speed test,1796040185070
 BROADCAST,NEW EVENT: "Poster Test Event" — 2026-12-02; 10:00-12:00 at Seminar Room (Faculty). Open CampusEvent to participate!,1796028051779,3
 BROADCAST,NEW EVENT: "Chess Club" — 2026-12-01; 13:00-15:00 at Perdanasiswa Meeting Room. Open CampusEvent to participate!,1796028777350,1
 BROADCAST,NEW EVENT: "worskhop" — 2026-11-30; 10:00-12:00 at Dewan Tunku Canselor (DTC). Open CampusEvent to participate!,1796030303765,2
