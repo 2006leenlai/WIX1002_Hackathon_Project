@@ -1,0 +1,17 @@
+ADMIN,admin@um.edu.my,System Admin
+VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting, dual projectors, LED wall,Concert / Performance|Ceremony|Lecture / Seminar|Exam
+VENUE,2,Perdanasiswa Auditorium,500,PA system, A/V equipment, projector,Concert / Performance|Ceremony|Lecture / Seminar
+VENUE,3,Perdanasiswa Lecture Hall,150,projector, PA system, AC,Lecture / Seminar|Exam|Workshop
+VENUE,4,Perdanasiswa Meeting Room,30,projector, whiteboard, AC,Club Meeting|Study Group|Lecture / Seminar
+VENUE,5,Cube Room,25,whiteboard, discussion seating,Study Group|Club Meeting|Lecture / Seminar
+VENUE,6,Seminar Room (Faculty),40,projector, whiteboard, AC,Lecture / Seminar|Workshop|Study Group|Club Meeting
+VENUE,7,Dewan Senduduk,200,projector, sound system, AC,Lecture / Seminar|Exam|Ceremony|Workshop
+VENUE,8,Makerspace@UM,20,3D printers, tools, workbenches,Workshop|Study Group|Club Meeting
+VENUE,9,UM Arena Stadium,2000,running track, football field, floodlights,Sports|Ceremony
+VENUE,10,UM Field,800,open field, stage setup available,Sports|Concert / Performance|Ceremony
+VENUE,11,Sports Complex - Futsal Court,40,indoor futsal court, floodlights,Sports
+VENUE,12,Sports Complex - Basketball Court,40,outdoor court, floodlights,Sports
+VENUE,13,UM Swimming Pool,60,olympic-size pool, changing rooms,Sports
+VENUE,14,Rumah Universiti,120,seminar space, catering available,Ceremony|Club Meeting|Lecture / Seminar|Workshop
+VENUE,15,Faculty of Creative Arts Theatre,180,stage, lighting, sound system,Concert / Performance|Ceremony|Lecture / Seminar
+BOOKING,1,4,2026-12-01,13:00-15:00,Chess Club,Club Meeting,15,15,Ali Zakaria,012-345 6789,ali.zakaria@siswa.um.edu.my,Weekly meeting,Pending,1796022999495

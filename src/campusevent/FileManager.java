@@ -1,0 +1,148 @@
+package campusevent;
+
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.IOException;
+
+/**
+ * Saves every record to plain text files and reloads them on startup.
+ * Single file "campusevent.txt", one record per line, TYPE as first field.
+ */
+public class FileManager {
+    private final String filePath;
+
+    public FileManager(String filePath) {
+        this.filePath = filePath;
+    }
+
+    public void save(DataStore store) throws IOException {
+        BufferedWriter w = new BufferedWriter(new FileWriter(filePath));
+        try {
+            // users
+            for (int i = 0; i < store.getUserCount(); i++) {
+                w.write(store.getUsers()[i].toFileString());
+                w.newLine();
+            }
+            // venues
+            for (int i = 0; i < store.getVenueCount(); i++) {
+                w.write(store.getVenues()[i].toFileString());
+                w.newLine();
+            }
+            // bookings
+            for (int i = 0; i < store.getBookingCount(); i++) {
+                w.write(store.getBookings()[i].toFileString());
+                w.newLine();
+            }
+            // participations
+            for (int i = 0; i < store.getParticipationCount(); i++) {
+                w.write(store.getParticipations()[i].toFileString());
+                w.newLine();
+            }
+            // leave requests
+            for (int i = 0; i < store.getLeaveRequestCount(); i++) {
+                w.write(store.getLeaveRequests()[i].toFileString());
+                w.newLine();
+            }
+            // chats
+            for (int i = 0; i < store.getChatCount(); i++) {
+                w.write(store.getChats()[i].toFileString());
+                w.newLine();
+            }
+            // broadcasts
+            for (int i = 0; i < store.getBroadcastCount(); i++) {
+                w.write(store.getBroadcasts()[i].toFileString());
+                w.newLine();
+            }
+        } finally {
+            w.close();
+        }
+    }
+
+    public void load(DataStore store) throws IOException {
+        BufferedReader r = new BufferedReader(new FileReader(filePath));
+        try {
+            String line;
+            while ((line = r.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty()) continue;
+                String[] f = line.split(",", -1);
+                try {
+                    switch (f[0]) {
+                        case "STUDENT":
+                            store.addUser(new Student(f[1], f[2], f[3]));
+                            break;
+                        case "ADMIN":
+                            store.addUser(new Admin(f[1], f[2]));
+                            break;
+                        case "VENUE": {
+                            String[] acts = f[5].split("\\|");
+                            store.addVenue(new Venue(Integer.parseInt(f[1]), f[2],
+                                    Integer.parseInt(f[3]), f[4], acts, acts.length));
+                            break;
+                        }
+                        case "BOOKING":
+                            // format: BOOKING,id,venueId,date,slot,eventName,activity,headcount,paxLimit,organizer,contact,requesterEmail,reason,status,createdAt
+                            store.addBooking(new Booking(Integer.parseInt(f[1]), Integer.parseInt(f[2]),
+                                    f[3], f[4], f[5], f[6], Integer.parseInt(f[7]), Integer.parseInt(f[8]),
+                                    f[9], f[10], f[11], f[12], f[13], Long.parseLong(f[14])));
+                            break;
+                        case "PARTICIPATION":
+                            store.addParticipation(new Participation(f[1], Integer.parseInt(f[2]),
+                                    f[3], f[4], Long.parseLong(f[5]), Boolean.parseBoolean(f[6])));
+                            break;
+                        case "LEAVEREQ":
+                            store.addLeaveRequest(new LeaveRequest(Integer.parseInt(f[1]), Integer.parseInt(f[2]),
+                                    f[3], f[4], f[5], f[6], Long.parseLong(f[7])));
+                            break;
+                        case "CHAT":
+                            store.addChat(new ChatMessage(Integer.parseInt(f[1]), f[2], f[3], Long.parseLong(f[4])));
+                            break;
+                        case "BROADCAST":
+                            store.addBroadcast(new Broadcast(f[1], Long.parseLong(f[2]), Integer.parseInt(f[3])));
+                            break;
+                        default:
+                            // unknown line type — skip silently so a corrupt line never crashes startup
+                            System.out.println("[FileManager] Skipping unknown line: " + f[0]);
+                    }
+                } catch (Exception badLine) {
+                    // custom-ish guard: one malformed line must not stop the whole load
+                    System.out.println("[FileManager] Skipping malformed line: " + line);
+                }
+            }
+        } finally {
+            r.close();
+        }
+    }
+
+    /** Creates the data file with seed data if it does not exist yet. */
+    public void createSeedIfMissing(DataStore store) throws IOException {
+        java.io.File file = new java.io.File(filePath);
+        if (file.exists()) return;
+        seed(store);
+        save(store);
+    }
+
+    private void seed(DataStore store) {
+        // --- Universiti Malaya venues ---
+        store.addVenue(new Venue(1, "Dewan Tunku Canselor (DTC)", 2300, "stage lighting, dual projectors, LED wall", new String[]{"Concert / Performance","Ceremony","Lecture / Seminar","Exam"}, 4));
+        store.addVenue(new Venue(2, "Perdanasiswa Auditorium", 500, "PA system, A/V equipment, projector", new String[]{"Concert / Performance","Ceremony","Lecture / Seminar"}, 3));
+        store.addVenue(new Venue(3, "Perdanasiswa Lecture Hall", 150, "projector, PA system, AC", new String[]{"Lecture / Seminar","Exam","Workshop"}, 3));
+        store.addVenue(new Venue(4, "Perdanasiswa Meeting Room", 30, "projector, whiteboard, AC", new String[]{"Club Meeting","Study Group","Lecture / Seminar"}, 3));
+        store.addVenue(new Venue(5, "Cube Room", 25, "whiteboard, discussion seating", new String[]{"Study Group","Club Meeting","Lecture / Seminar"}, 3));
+        store.addVenue(new Venue(6, "Seminar Room (Faculty)", 40, "projector, whiteboard, AC", new String[]{"Lecture / Seminar","Workshop","Study Group","Club Meeting"}, 4));
+        store.addVenue(new Venue(7, "Dewan Senduduk", 200, "projector, sound system, AC", new String[]{"Lecture / Seminar","Exam","Ceremony","Workshop"}, 4));
+        store.addVenue(new Venue(8, "Makerspace@UM", 20, "3D printers, tools, workbenches", new String[]{"Workshop","Study Group","Club Meeting"}, 3));
+        store.addVenue(new Venue(9, "UM Arena Stadium", 2000, "running track, football field, floodlights", new String[]{"Sports","Ceremony"}, 2));
+        store.addVenue(new Venue(10, "UM Field", 800, "open field, stage setup available", new String[]{"Sports","Concert / Performance","Ceremony"}, 3));
+        store.addVenue(new Venue(11, "Sports Complex - Futsal Court", 40, "indoor futsal court, floodlights", new String[]{"Sports"}, 1));
+        store.addVenue(new Venue(12, "Sports Complex - Basketball Court", 40, "outdoor court, floodlights", new String[]{"Sports"}, 1));
+        store.addVenue(new Venue(13, "UM Swimming Pool", 60, "olympic-size pool, changing rooms", new String[]{"Sports"}, 1));
+        store.addVenue(new Venue(14, "Rumah Universiti", 120, "seminar space, catering available", new String[]{"Ceremony","Club Meeting","Lecture / Seminar","Workshop"}, 4));
+        store.addVenue(new Venue(15, "Faculty of Creative Arts Theatre", 180, "stage, lighting, sound system", new String[]{"Concert / Performance","Ceremony","Lecture / Seminar"}, 3));
+
+        // --- default admin ---
+        store.addUser(new Admin("admin@um.edu.my", "System Admin"));
+    }
+}

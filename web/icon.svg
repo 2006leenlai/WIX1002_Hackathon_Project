@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- white background -->
+  <rect width="512" height="512" rx="96" fill="#ffffff"/>
+
+  <g fill="#111111">
+    <!-- ===== top-left: sports balls ===== -->
+    <!-- tennis racket -->
+    <g transform="translate(30 24) rotate(-30 40 40)" stroke="#111111" stroke-width="5" fill="none">
+      <ellipse cx="40" cy="30" rx="30" ry="26"/>
+      <line x1="18" y1="18" x2="62" y2="42"/><line x1="14" y1="30" x2="66" y2="30"/><line x1="18" y1="42" x2="62" y2="18"/>
+      <line x1="30" y1="6" x2="30" y2="54"/><line x1="44" y1="8" x2="44" y2="52"/>
+      <rect x="34" y="55" width="12" height="36" rx="5" fill="#111111" stroke="none"/>
+    </g>
+    <!-- football -->
+    <g transform="translate(20 110)">
+      <circle cx="34" cy="34" r="32" stroke="#111111" stroke-width="6" fill="none"/>
+      <path d="M34 14 L48 26 L43 44 L25 44 L20 26 Z" fill="#111111"/>
+    </g>
+    <!-- basketball -->
+    <g transform="translate(96 96)">
+      <circle cx="34" cy="34" r="32" stroke="#111111" stroke-width="6" fill="none"/>
+      <line x1="2" y1="34" x2="66" y2="34" stroke="#111111" stroke-width="6"/>
+      <path d="M12 12 Q34 34 12 56 M56 12 Q34 34 56 56" stroke="#111111" stroke-width="6" fill="none"/>
+    </g>
+
+    <!-- ===== top-middle: presenter at board ===== -->
+    <g transform="translate(150 60)">
+      <circle cx="26" cy="20" r="16" fill="#111111"/>
+      <path d="M10 110 L10 60 Q10 40 26 40 Q42 40 42 60 L42 78 L54 78 L54 52 L96 52 L96 8 L60 8 L60 44 L48 44 L48 110 L34 110 L34 84 L22 84 L22 110 Z" fill="#111111"/>
+      <line x1="60" y1="20" x2="92" y2="20" stroke="#ffffff" stroke-width="6"/>
+      <line x1="60" y1="32" x2="84" y2="32" stroke="#ffffff" stroke-width="6"/>
+    </g>
+
+    <!-- ===== top-right: global volunteering network ===== -->
+    <g transform="translate(300 40)">
+      <circle cx="60" cy="60" r="34" stroke="#111111" stroke-width="6" fill="none"/>
+      <path d="M28 52 Q60 40 92 52 M28 70 Q60 82 92 70 M52 28 Q44 60 52 92 M70 28 Q78 60 70 92" stroke="#111111" stroke-width="5" fill="none"/>
+      <circle cx="10" cy="18" r="14" fill="#111111"/>
+      <circle cx="112" cy="14" r="16" fill="#111111"/>
+      <circle cx="8" cy="104" r="14" fill="#111111"/>
+      <circle cx="114" cy="100" r="14" fill="#111111"/>
+      <g stroke="#111111" stroke-width="4" stroke-dasharray="5 6">
+        <line x1="20" y1="26" x2="34" y2="40"/><line x1="100" y1="22" x2="86" y2="40"/>
+        <line x1="18" y1="92" x2="34" y2="78"/><line x1="102" y1="90" x2="86" y2="78"/>
+      </g>
+    </g>
+
+    <!-- ===== mid-right: debate / talk ===== -->
+    <g transform="translate(388 150)">
+      <circle cx="34" cy="22" r="18" fill="#111111"/>
+      <path d="M14 96 L14 66 Q14 48 34 48 Q54 48 54 66 L54 96 Z" fill="#111111"/>
+      <rect x="2" y="96" width="64" height="26" fill="#111111"/>
+      <circle cx="112" cy="26" r="18" fill="#111111"/>
+      <path d="M92 96 L92 66 Q92 48 112 48 Q132 48 132 66 L132 96 Z" fill="#111111"/>
+      <rect x="80" y="96" width="64" height="26" fill="#111111"/>
+      <circle cx="70" cy="14" r="14" fill="#111111"/>
+      <path d="M56 24 L30 34 L58 38 Z" fill="#111111"/>
+    </g>
+
+    <!-- ===== mid-left: cultural dancer ===== -->
+    <g transform="translate(30 220)">
+      <circle cx="56" cy="16" r="13" fill="#111111"/>
+      <path d="M50 30 Q40 60 56 78 Q74 60 64 30 Z" fill="#111111"/>
+      <path d="M56 78 Q30 100 24 132 Q40 122 52 128 Q66 122 84 132 Q80 100 56 78 Z" fill="#111111"/>
+      <path d="M62 44 Q84 30 102 10" stroke="#111111" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M50 46 Q30 40 14 26" stroke="#111111" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M52 126 L50 148 L62 148 L60 126 Z" fill="#111111"/>
+    </g>
+
+    <!-- ===== bottom-left: athlete runner ===== -->
+    <g transform="translate(20 340)">
+      <circle cx="46" cy="18" r="16" fill="#111111"/>
+      <path d="M40 34 Q20 60 10 88 L28 96 Q40 72 52 56 Q66 70 88 64 L86 46 Q64 52 40 34 Z" fill="#111111"/>
+      <path d="M10 96 Q40 108 78 100" stroke="#111111" stroke-width="8" fill="none" stroke-linecap="round"/>
+      <circle cx="94" cy="10" r="13" fill="#111111"/>
+      <path d="M100 22 Q84 40 90 62 Q104 52 114 40 Q112 28 100 22 Z" fill="#111111"/>
+    </g>
+
+    <!-- ===== bottom-middle: volleyball player ===== -->
+    <g transform="translate(160 330)">
+      <circle cx="60" cy="12" r="18" fill="#111111"/>
+      <path d="M28 130 L36 92 Q28 66 40 50 Q54 40 68 52 Q80 68 74 94 L82 130 L64 130 L58 100 L52 130 Z" fill="#111111"/>
+      <path d="M38 52 Q20 30 14 12 M70 50 Q88 28 96 10" stroke="#111111" stroke-width="8" fill="none" stroke-linecap="round"/>
+      <circle cx="104" cy="88" r="14" fill="#111111"/>
+    </g>
+
+    <!-- ===== bottom-middle-right: chess king ===== -->
+    <g transform="translate(300 330)">
+      <circle cx="44" cy="18" r="10" fill="#111111"/>
+      <path d="M44 2 L52 18 L44 12 L36 18 Z" fill="#111111"/>
+      <rect x="34" y="30" width="20" height="14" fill="#111111"/>
+      <path d="M28 44 L60 44 L54 70 L34 70 Z" fill="#111111"/>
+      <rect x="30" y="70" width="28" height="18" fill="#111111"/>
+      <path d="M24 88 L64 88 L58 122 L30 122 Z" fill="#111111"/>
+      <rect x="20" y="122" width="48" height="14" rx="4" fill="#111111"/>
+    </g>
+
+    <!-- ===== bottom-right: two people talking at table ===== -->
+    <g transform="translate(388 330)">
+      <circle cx="30" cy="20" r="16" fill="#111111"/>
+      <path d="M12 90 L12 56 Q12 40 30 40 Q44 40 46 52 L46 90 Z" fill="#111111"/>
+      <rect x="18" y="2" width="34" height="26" rx="6" fill="#111111"/>
+      <circle cx="102" cy="24" r="16" fill="#111111"/>
+      <path d="M84 90 L84 60 Q84 44 102 44 Q118 44 120 56 L120 90 Z" fill="#111111"/>
+      <rect x="72" y="16" width="30" height="22" rx="6" fill="#111111"/>
+      <rect x="44" y="66" width="44" height="10" fill="#111111"/>
+      <rect x="60" y="76" width="8" height="20" fill="#111111"/>
+    </g>
+
+    <!-- ===== mid-right: runner ===== -->
+    <g transform="translate(392 258)">
+      <circle cx="52" cy="10" r="12" fill="#111111"/>
+      <path d="M46 22 Q34 40 24 52 L34 62 Q46 46 58 36 Q68 46 84 44 L82 32 Q66 34 46 22 Z" fill="#111111"/>
+      <path d="M24 56 Q40 62 58 58" stroke="#111111" stroke-width="5" fill="none" stroke-linecap="round"/>
+    </g>
+  </g>
+
+  <!-- ===== soft colored glow behind the title ===== -->
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffd6e8" stop-opacity="0.9"/>
+      <stop offset="60%" stop-color="#ffc0cb" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#ffe980" stop-opacity="0.25"/>
+    </radialGradient>
+  </defs>
+  <circle cx="256" cy="272" r="118" fill="url(#glow)"/>
+
+  <!-- ===== glitch title: CAMPUS / EVENT ===== -->
+  <g font-family="Arial Black, Arial, sans-serif" font-weight="900">
+    <!-- glitch echo layers -->
+    <text x="272" y="238" font-size="62" text-anchor="middle" transform="rotate(-8 256 220)" fill="#ff2fb3" opacity="0.85">CAMPUS</text>
+    <text x="240" y="234" font-size="62" text-anchor="middle" transform="rotate(-8 256 220)" fill="#00e5ff" opacity="0.85">CAMPUS</text>
+    <text x="256" y="236" font-size="62" text-anchor="middle" transform="rotate(-8 256 220)" fill="#111111">CAMPUS</text>
+
+    <text x="268" y="318" font-size="62" text-anchor="middle" transform="rotate(-8 256 300)" fill="#ff2fb3" opacity="0.85">EVENT</text>
+    <text x="242" y="314" font-size="62" text-anchor="middle" transform="rotate(-8 256 300)" fill="#00e5ff" opacity="0.85">EVENT</text>
+    <text x="256" y="316" font-size="62" text-anchor="middle" transform="rotate(-8 256 300)" fill="#111111">EVENT</text>
+  </g>
+
+  <!-- glitch slash streaks -->
+  <g stroke="#111111" stroke-width="3" opacity="0.7">
+    <line x1="130" y1="222" x2="150" y2="222"/><line x1="356" y1="248" x2="382" y2="248"/>
+    <line x1="138" y1="304" x2="160" y2="304"/><line x1="350" y1="330" x2="376" y2="330"/>
+  </g>
+  <g stroke="#00e5ff" stroke-width="3" opacity="0.7">
+    <line x1="142" y1="230" x2="158" y2="230"/><line x1="364" y1="256" x2="388" y2="256"/>
+  </g>
+</svg>
