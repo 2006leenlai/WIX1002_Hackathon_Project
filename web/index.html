@@ -285,34 +285,27 @@
   <!-- DISCOVER EVENTS -->
   <section class="page active" id="page-discover">
     <div class="card" id="loginCard">
-      <h2>Login to CampusEvent</h2>
+      <h2 id="authTitle">Login to CampusEvent</h2>
       <div style="display:flex; gap:10px; margin:10px 0;">
         <button class="btn sm" id="tabStudent" style="margin-top:0" onclick="setLoginMode('student')">🎓 Student</button>
         <button class="btn sm secondary" id="tabStaff" style="margin-top:0" onclick="setLoginMode('staff')">🏢 Staff / Admin</button>
       </div>
-      <div id="studentLoginFields">
-        <p class="hint" style="margin-top:0">Use your <b>@siswa.um.edu.my</b> address so events you join are saved to your calendar with reminders.</p>
-        <label>Student email</label>
-        <input id="loginEmail" placeholder="yourname@siswa.um.edu.my">
+      <p class="hint" id="authHint" style="margin-top:0"></p>
+      <label id="loginEmailLabel">Student email</label>
+      <input id="loginEmail" placeholder="yourname@siswa.um.edu.my">
+      <div id="signupFields" style="display:none">
         <label>Full name</label>
-        <input id="studentName" placeholder="e.g. Ali Zakaria">
-        <label>Matric number</label>
-        <input id="studentMatric" placeholder="e.g. 26004530">
+        <input id="signupName" placeholder="e.g. Ali Zakaria">
+        <label id="signupMatricLabel">Matric number</label>
+        <input id="signupMatric" placeholder="e.g. 26004530">
         <label>Contact number</label>
-        <input id="studentContact" type="tel" placeholder="e.g. 012-345 6789">
+        <input id="signupContact" type="tel" placeholder="e.g. 012-345 6789">
+        <label id="signupCourseLabel" style="display:none">Course / Faculty</label>
+        <input id="signupCourse" style="display:none" placeholder="e.g. Bachelor of Computer Science">
       </div>
-      <div id="staffLoginFields" style="display:none">
-        <p class="hint" style="margin-top:0">Staff manage venues and approve booking requests. Use your <b>@um.edu.my</b> staff email.</p>
-        <label>Staff email</label>
-        <input id="staffEmail" placeholder="yourname@um.edu.my">
-        <label>Full name</label>
-        <input id="staffName" placeholder="e.g. Dr. Aminah Rosli">
-        <label>Staff number</label>
-        <input id="staffMatric" placeholder="e.g. STA001">
-        <label>Contact number</label>
-        <input id="staffContact" type="tel" placeholder="e.g. 03-7967 5000">
-      </div>
-      <button class="btn" onclick="login()">🔐 Login</button>
+      <button class="btn" id="authBtn" onclick="login()">🔐 Login</button>
+      <p class="hint" id="switchModeHint" style="margin-top:8px"></p>
+    </div>
     </div>
     <div class="card" id="userCard" style="display:none">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -730,52 +723,68 @@ async function submitBooking(venueId, date, slot){
   }
 }
 
-/* ---------- login: student vs staff accounts ---------- */
+/* ---------- login (email only) vs signup (full profile) ---------- */
 let loginMode = "student";
 function setLoginMode(mode){
   loginMode = mode;
-  $("studentLoginFields").style.display = mode === "student" ? "block" : "none";
-  $("staffLoginFields").style.display = mode === "staff" ? "block" : "none";
   $("tabStudent").className = mode === "student" ? "btn sm" : "btn sm secondary";
   $("tabStaff").className = mode === "staff" ? "btn sm" : "btn sm secondary";
+  renderAuthUI();
+}
+function renderAuthUI(){
+  const staff = loginMode === "staff";
+  $("loginEmail").placeholder = staff ? "yourname@um.edu.my" : "yourname@siswa.um.edu.my";
+  $("loginEmailLabel").textContent = staff ? "Staff email" : "Student email";
+  $("signupMatricLabel").textContent = staff ? "Staff number" : "Matric number";
+  $("authHint").textContent = $("authBtn").dataset.mode === "signup"
+    ? (staff ? "Create a staff account with your @um.edu.my email and profile details."
+             : "Create your student account with your @siswa.um.edu.my email and profile details.")
+    : (staff ? "Staff review and approve booking requests. Use your @um.edu.my staff email."
+             : "Login with the @siswa.um.edu.my email you signed up with.");
+}
+function toggleSignupMode(){
+  const btn = $("authBtn");
+  const toSignup = btn.dataset.mode !== "signup";
+  btn.dataset.mode = toSignup ? "signup" : "login";
+  btn.textContent = toSignup ? "✅ Create Account" : "🔐 Login";
+  $("authTitle").textContent = toSignup ? "Sign Up" : "Login to CampusEvent";
+  $("signupFields").style.display = toSignup ? "block" : "none";
+  $("signupCourseLabel").style.display = (toSignup && loginMode === "student") ? "block" : "none";
+  $("signupCourse").style.display = (toSignup && loginMode === "student") ? "block" : "none";
+  $("switchModeHint").innerHTML = toSignup
+    ? 'Already have an account? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Log in</a>'
+    : 'New here? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Sign up</a> to create your profile.';
+  renderAuthUI();
 }
 async function login(){
-  if (loginMode === "staff") {
-    const email = $("staffEmail").value.trim().toLowerCase();
-    const name = $("staffName").value.trim();
-    const matricNo = $("staffMatric").value.trim();
-    const contact = $("staffContact").value.trim();
+  const btn = $("authBtn");
+  const isSignup = btn.dataset.mode === "signup";
+  const email = $("loginEmail").value.trim().toLowerCase();
+  if (isSignup) {
+    const name = $("signupName").value.trim();
+    const matricNo = $("signupMatric").value.trim();
+    const contact = $("signupContact").value.trim();
+    const course = $("signupCourse") ? $("signupCourse").value.trim() : "";
     if (!name) { toast("Please enter your full name."); return; }
-    if (!matricNo) { toast("Please enter your staff number."); return; }
+    if (!matricNo) { toast(loginMode === "staff" ? "Please enter your staff number." : "Please enter your matric number."); return; }
     if (!contact) { toast("Please enter your contact number."); return; }
     try {
-      const u = await api("/api/login", { email, name, course: "", matricNo, contact });
-      if (u.role !== "ADMIN") { toast("This is not a staff email. Use the Student tab."); return; }
-      session = { email: u.email, name: u.name, role: u.role };
+      const u = await api("/api/signup", { email, name, course, matricNo, contact });
+      session = { email: u.email, name: u.name, role: u.role, course: u.course };
       localStorage.setItem("um_session", JSON.stringify(session));
-      notifyUser(`👋 Welcome, ${u.name}!`);
+      notifyUser("👋 Welcome, " + u.name + "! Your account is created.");
       renderSession(); renderProfileChip(); renderDiscover();
-      toast("Logged in as staff: " + u.email);
+      toast("Account created for " + u.email);
     } catch (e) { toast(e.message); }
   } else {
-    const email = $("loginEmail").value.trim().toLowerCase();
-    const name = $("studentName").value.trim();
-    const matricNo = $("studentMatric").value.trim();
-    const contact = $("studentContact").value.trim();
-    if (!name) { toast("Please enter your full name."); return; }
-    if (!matricNo) { toast("Please enter your matric number."); return; }
-    if (!contact) { toast("Please enter your contact number."); return; }
     try {
-      const u = await api("/api/login", { email, name, course: "", matricNo, contact });
-      if (u.role !== "STUDENT") { toast("Staff emails use the Staff / Admin tab."); return; }
-      session = { email: u.email, name: u.name, role: u.role };
-      localStorage.setItem("um_session", JSON.stringify(session)); // only the session stays local
-      notifyUser(`👋 Welcome, ${u.name}! You'll get reminders the day before events you join.`);
+      const u = await api("/api/login", { email });
+      session = { email: u.email, name: u.name, role: u.role, course: u.course };
+      localStorage.setItem("um_session", JSON.stringify(session));
+      notifyUser("👋 Welcome back, " + u.name + "!");
       renderSession(); renderProfileChip(); renderDiscover();
       toast("Logged in as " + u.email);
-    } catch (e) {
-      toast(e.message);   // e.g. InvalidInputException from Java
-    }
+    } catch (e) { toast(e.message); }
   }
 }
 function logout(){
@@ -1398,6 +1407,8 @@ async function init(){
   renderDiscover();
   renderVenues();
   renderBell();
+  // initialize the login/sign-up hint text
+  toggleSignupMode(); toggleSignupMode();
 }
 init();
 // refresh from backend periodically so other users' actions appear live

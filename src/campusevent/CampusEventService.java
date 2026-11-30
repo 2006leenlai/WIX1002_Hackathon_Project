@@ -36,9 +36,10 @@ public class CampusEventService {
      *  - Staff/Admin: @um.edu.my staff email (admin panel, venue management)
      * Creates the User record on first login (registered in users.txt).
      */
-    public String login(String email, String name, String course, String matricNo, String contact) throws InvalidInputException {
+    /** Login: email only. Works only for users who already signed up. */
+    public String login(String email) throws InvalidInputException, NotFoundException {
         if (email == null || email.trim().isEmpty()) {
-            throw new InvalidInputException("Email cannot be empty.");
+            throw new InvalidInputException("Please enter your email.");
         }
         email = email.trim().toLowerCase();
         boolean isStudent = email.endsWith("@siswa.um.edu.my");
@@ -46,22 +47,31 @@ public class CampusEventService {
         if (!isStudent && !isStaff) {
             throw new InvalidInputException("Students: use your Siswa email (…@siswa.um.edu.my). Staff: use your @um.edu.my email.");
         }
-        // profile required for ALL users: name, matric/staff number, contact number
+        User u = findUser(email); // NotFoundException -> "not signed up"
+        return ownProfileJson(u);
+    }
+
+    /** Sign up: register a new account with full profile (name, matric, contact). */
+    public String signup(String email, String name, String course, String matricNo, String contact)
+            throws InvalidInputException {
+        if (email == null || email.trim().isEmpty()) {
+            throw new InvalidInputException("Please enter your email.");
+        }
+        email = email.trim().toLowerCase();
+        boolean isStudent = email.endsWith("@siswa.um.edu.my");
+        boolean isStaff = email.endsWith("@um.edu.my") && !isStudent;
+        if (!isStudent && !isStaff) {
+            throw new InvalidInputException("Students: use your Siswa email (…@siswa.um.edu.my). Staff: use your @um.edu.my email.");
+        }
         if (name == null || name.trim().isEmpty()) throw new InvalidInputException("Please enter your full name.");
         if (matricNo == null || matricNo.trim().isEmpty()) throw new InvalidInputException("Please enter your matric/staff number.");
         if (contact == null || !contact.trim().matches("[0-9+() -.]{7,}")) {
             throw new InvalidInputException("Please enter a valid contact number (e.g. 012-345 6789).");
         }
-        // already registered? top up missing profile fields, then return
+        // rule: one account per email — must log in instead
         for (int i = 0; i < store.getUserCount(); i++) {
-            User existing = store.getUsers()[i];
-            if (existing.getEmail().equals(email)) {
-                if (existing.getMatricNo() == null || existing.getMatricNo().isEmpty()) {
-                    existing.setMatricNo(matricNo.trim());
-                    existing.setContact(contact.trim());
-                    persist();
-                }
-                return ownProfileJson(existing);
+            if (store.getUsers()[i].getEmail().equals(email)) {
+                throw new InvalidInputException("This email is already registered — please log in instead.");
             }
         }
         User u;

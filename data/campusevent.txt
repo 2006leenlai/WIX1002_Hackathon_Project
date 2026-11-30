@@ -1,5 +1,7 @@
 ADMIN,admin@um.edu.my,System Admin,STA001,03-7967 5000
 STUDENT,ali.zakaria@siswa.um.edu.my,Ali Zakaria Bin Ahmad,26004530,019-222 3333,BSc Artificial Intelligence,
+STUDENT,26004530@siswa.um.edu.my,Lai,26004530,0123533333,,
+STUDENT,brand.new@siswa.um.edu.my,Brand New,27000001,011-5556666,Software Engineering,
 VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting, dual projectors
 VENUE,2,Perdanasiswa Auditorium,500,PA system, A/V equipment
 VENUE,3,Perdanasiswa Lecture Hall,150,projector, PA system
