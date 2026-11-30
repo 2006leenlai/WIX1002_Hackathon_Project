@@ -1,7 +1,8 @@
 ADMIN,admin@um.edu.my,System Admin,STA001,03-7967 5000
 STUDENT,ali.zakaria@siswa.um.edu.my,Ali Zakaria Bin Ahmad,26004530,019-222 3333,BSc Artificial Intelligence,
-STUDENT,26004530@siswa.um.edu.my,Lai,26004530,0123533333,,
+STUDENT,26004530@siswa.um.edu.my,Lai Le En,26004530,0123533333,FSKTM,
 STUDENT,brand.new@siswa.um.edu.my,Brand New,27000001,011-5556666,Software Engineering,
+ADMIN,dr.aminah@um.edu.my,Dr. Aminah Rosli,STA001,03-79675000
 VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting, dual projectors
 VENUE,2,Perdanasiswa Auditorium,500,PA system, A/V equipment
 VENUE,3,Perdanasiswa Lecture Hall,150,projector, PA system
@@ -17,3 +18,4 @@ VENUE,12,Sports Complex - Basketball Court,40,outdoor court, floodlights
 VENUE,13,UM Swimming Pool,60,olympic-size pool, changing rooms
 VENUE,14,Rumah Universiti,120,seminar space, catering available
 VENUE,15,Faculty of Creative Arts Theatre,180,stage, lighting
+BOOKING,1,1,2026-11-30,08:00-10:00,fun talk,Lecture / Seminar,150,150,FSKTM,0123533333,26004530@siswa.um.edu.my,fun,Pending,1796047926439,
