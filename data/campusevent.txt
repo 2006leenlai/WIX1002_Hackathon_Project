@@ -19,4 +19,6 @@ VENUE,13,UM Swimming Pool,60,olympic-size pool, changing rooms
 VENUE,14,Rumah Universiti,120,seminar space, catering available
 VENUE,15,Faculty of Creative Arts Theatre,180,stage, lighting
 BOOKING,1,1,2026-11-30,08:00-10:00,fun talk,Lecture / Seminar,150,150,FSKTM,0123533333,26004530@siswa.um.edu.my,fun,Approved,1796047926439,
+BOOKING,2,2,2026-11-30,08:00-10:00,work,Lecture / Seminar,150,150,Lai,0122222222,26004530@siswa.um.edu.my,,Pending,1796048771904,
+BOOKING,3,3,2026-11-30,10:00-12:00,work,Lecture / Seminar,150,150,Lai,0122222222,26004530@siswa.um.edu.my,,Pending,1796048802997,uploads/poster-3-1796048803558.jpg
 BROADCAST,NEW EVENT: "fun talk" — 2026-11-30; 08:00-10:00 at Dewan Tunku Canselor (DTC). Open CampusEvent to participate!,1796048478262,1

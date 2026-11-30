@@ -595,19 +595,15 @@ function renderBell(){
 }
 function renderNotifs(){
   const panel = $("notifPanel");
+  const lr = getLastRead();
   const items = [];
   if (session) {
-    userNotifs.filter(n => n.email === session.email).slice(0, 10).forEach(n =>
+    userNotifs.filter(n => n.email === session.email && n.at > lr).forEach(n =>
       items.push(`<div class="notif-item">${n.text}<time>${new Date(n.at).toLocaleString()}</time></div>`));
-    broadcasts.slice(0, 10).forEach(b =>
-      items.push(`<div class="notif-item">📢 ${b.text}<time>${new Date(b.at).toLocaleString()}</time></div>`));
-  } else {
-    broadcasts.slice(0, 10).forEach(b =>
-      items.push(`<div class="notif-item">📢 ${b.text}<time>${new Date(b.at).toLocaleString()}</time></div>`));
   }
-  notifications.slice(0, 5).forEach(n =>
-    items.push(`<div class="notif-item">🛠 ${n.text}<time>${new Date(n.at).toLocaleString()}</time></div>`));
-  panel.innerHTML = items.length ? items.join("") : '<div class="notif-item">No notifications yet.</div>';
+  broadcasts.filter(b => b.at > lr).forEach(b =>
+    items.push(`<div class="notif-item">📢 ${b.text}<time>${new Date(b.at).toLocaleString()}</time></div>`));
+  panel.innerHTML = items.length ? items.join("") : '<div class="notif-item">No unread notifications. 🎉</div>';
 }
 document.addEventListener("click", e => {
   if (!e.target.closest(".bell-wrap")) $("notifPanel").classList.remove("open");
@@ -800,7 +796,7 @@ async function login(){
       const u = await api("/api/login", { email });
       session = { email: u.email, name: u.name, role: u.role, course: u.course };
       localStorage.setItem("um_session", JSON.stringify(session));
-      notifyUser("👋 Welcome back, " + u.name + "!");
+      // no notification on login — the greeting lives on the Discover page card
       renderSession(); renderProfileChip(); renderDiscover();
       toast("Logged in as " + u.email);
     } catch (e) { toast(e.message); }
