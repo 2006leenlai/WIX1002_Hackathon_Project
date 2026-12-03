@@ -1,5 +1,5 @@
 {
-  "name": "CampusEvent — Universiti Malaya Venue Booking",
+  "name": "CampusEvent",
   "short_name": "CampusEvent",
   "description": "Book UM venues, see schedules, and get venue recommendations.",
   "start_url": "/index.html",

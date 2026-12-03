@@ -4,3 +4,4 @@ out/
 # OS junk
 Thumbs.db
 .DS_Store
+gemini-key.txt

@@ -556,6 +556,21 @@ public class CampusEventService {
         return "uploads/" + filename;
     }
 
+    // ---------------- cancel booking (organizer cancels a pending request) ----------------
+
+    public String cancelBooking(int bookingId, String requesterEmail)
+            throws NotFoundException, InvalidInputException {
+        Booking b = store.findBooking(bookingId);
+        if (requesterEmail == null || b.getRequesterEmail() == null
+                || !b.getRequesterEmail().equalsIgnoreCase(requesterEmail)) {
+            throw new InvalidInputException("Only the organizer who created this booking can cancel it.");
+        }
+        if (!b.getStatus().equals(Booking.PENDING)) throw new InvalidInputException("Only pending requests can be cancelled.");
+        b.setStatus(Booking.REJECTED);
+        persist();
+        return "{\"cancelled\":true}";
+    }
+
     // ---------------- edit booking (organizer updates details) ----------------
 
     public String updateBooking(int bookingId, String eventName, String activity,

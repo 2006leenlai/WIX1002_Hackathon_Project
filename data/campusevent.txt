@@ -2,6 +2,8 @@ ADMIN,admin@um.edu.my,System Admin,STA001,03-7967 5000
 ADMIN,s1@um.edu.my,Staff,S1,0112222222
 STUDENT,a@siswa.um.edu.my,A,1,0101111111,,
 STUDENT,b@siswa.um.edu.my,B,2,0203333333,,
+STUDENT,ali@siswa.um.edu.my,Ali,26004530,0123456789,CS,
+STUDENT,vidtest@siswa.um.edu.my,Vid Tester,27000000,010-9998888,CS,
 VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting; dual projectors; LED wall,Concert / Performance|Ceremony|Lecture / Seminar|Exam,,false,0.0,
 VENUE,2,Perdanasiswa Auditorium,500,PA system; A/V equipment; projector,Concert / Performance|Ceremony|Lecture / Seminar,,false,0.0,
 VENUE,3,Perdanasiswa Lecture Hall,150,projector; PA system; AC,Lecture / Seminar|Exam|Workshop,,false,0.0,

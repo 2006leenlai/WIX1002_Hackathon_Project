@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#4f46e5">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png" type="image/png">
+<title>CampusEvent — Universiti Malaya Venue Booking</title>
+<style>
+  :root {
+    --primary: #4f46e5;
+    --primary-dark: #3730a3;
+    --primary-light: #eef2ff;
+    --success: #059669;
+    --success-light: #d1fae5;
+    --warning: #d97706;
+    --warning-light: #fef3c7;
+    --danger: #dc2626;
+    --danger-light: #fee2e2;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-300: #d1d5db;
+    --gray-500: #6b7280;
+    --gray-700: #374151;
+    --gray-900: #111827;
+    --radius: 12px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--gray-50);
+    color: var(--gray-900);
+    min-height: 100vh;
+  }
+  header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: white;
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  header h1 { font-size: 1.4rem; font-weight: 700; }
+  header h1 span { opacity: 0.85; font-weight: 400; font-size: 0.95rem; display: block; }
+  .bell-wrap { position: relative; cursor: pointer; }
+  .bell { font-size: 1.5rem; }
+  .bell-badge {
+    position: absolute; top: -6px; right: -8px;
+    background: var(--danger); color: white; border-radius: 999px;
+    font-size: 0.7rem; padding: 2px 6px; min-width: 18px; text-align: center;
+  }
+  .notif-panel {
+    display: none; position: absolute; right: 0; top: 40px;
+    width: 340px; max-height: 380px; overflow-y: auto;
+    background: white; color: var(--gray-900);
+    border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+    z-index: 100; padding: 8px;
+  }
+  .notif-panel.open { display: block; }
+  .notif-item { padding: 10px 12px; border-radius: 8px; font-size: 0.85rem; border-bottom: 1px solid var(--gray-100); }
+  .notif-item:last-child { border-bottom: none; }
+  .notif-item time { color: var(--gray-500); font-size: 0.75rem; display: block; margin-top: 2px; }
+  nav {
+    background: white; border-bottom: 1px solid var(--gray-200);
+    display: flex; gap: 4px; padding: 0 16px; overflow-x: auto;
+  }
+  nav button {
+    background: none; border: none; padding: 14px 18px; font-size: 0.92rem;
+    cursor: pointer; color: var(--gray-500); border-bottom: 3px solid transparent;
+    font-weight: 500; white-space: nowrap;
+  }
+  nav button.active { color: var(--primary); border-bottom-color: var(--primary); }
+  main { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .card {
+    background: white; border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 20px; margin-bottom: 20px;
+  }
+  h2 { font-size: 1.15rem; margin-bottom: 14px; }
+  h3 { font-size: 1rem; margin-bottom: 8px; }
+  /* Venue grid */
+  .venue-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .venue-card { cursor: pointer; transition: box-shadow 0.15s, transform 0.15s; }
+  .venue-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.12); transform: translateY(-2px); }
+  .venue-card .type-chip {
+    display: inline-block; background: var(--primary-light); color: var(--primary-dark);
+    border-radius: 999px; padding: 3px 10px; font-size: 0.75rem; font-weight: 600;
+  }
+  .venue-meta { display: flex; gap: 14px; margin-top: 10px; font-size: 0.85rem; color: var(--gray-700); }
+  .venue-facilities { margin-top: 8px; font-size: 0.8rem; color: var(--gray-500); }
+  /* Forms */
+  label { display: block; font-size: 0.85rem; font-weight: 600; margin: 12px 0 4px; color: var(--gray-700); }
+  input, select, textarea {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--gray-300);
+    border-radius: 8px; font-size: 0.92rem; font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+  .btn {
+    display: inline-block; background: var(--primary); color: white; border: none;
+    padding: 10px 18px; border-radius: 8px; font-size: 0.92rem; font-weight: 600;
+    cursor: pointer; margin-top: 14px;
+  }
+  .btn:hover { background: var(--primary-dark); }
+  .btn.secondary { background: var(--gray-100); color: var(--gray-700); }
+  .btn.secondary:hover { background: var(--gray-200); }
+  .btn.success { background: var(--success); }
+  .btn.success:hover { background: #047857; }
+  .btn.danger { background: var(--danger); }
+  .btn.sm { padding: 6px 12px; font-size: 0.8rem; margin-top: 0; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+  /* Recommendation results */
+  .rec-card { border: 1px solid var(--gray-200); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+  .rec-card.best { border-color: var(--success); background: var(--success-light); }
+  .match-score { float: right; font-weight: 700; color: var(--success); font-size: 1.05rem; }
+  .rec-reasons { font-size: 0.82rem; color: var(--gray-700); margin-top: 6px; }
+  .rec-reasons li { margin-left: 18px; margin-top: 3px; }
+  /* Calendar */
+  .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .cal-header button { background: var(--gray-100); border: none; border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 600; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .cal-dow { text-align: center; font-size: 0.75rem; font-weight: 700; color: var(--gray-500); padding: 6px 0; }
+  .cal-day {
+    min-height: 88px; background: var(--gray-50); border: 1px solid var(--gray-200);
+    border-radius: 8px; padding: 6px; font-size: 0.8rem; cursor: pointer;
+  }
+  .cal-day.other { opacity: 0.4; }
+  .cal-day.today { border-color: var(--primary); border-width: 2px; }
+  .cal-day:hover { background: var(--primary-light); }
+  .cal-event {
+    background: var(--primary-light); color: var(--primary-dark); border-radius: 5px;
+    padding: 2px 5px; margin-top: 3px; font-size: 0.7rem; overflow: hidden;
+    white-space: nowrap; text-overflow: ellipsis;
+  }
+  .cal-event.pending { background: var(--warning-light); color: #92400e; }
+  .cal-event.approved { background: var(--success-light); color: #065f46; }
+  .cal-event.joined { background: var(--primary-light); color: var(--primary-dark); font-weight: 600; }
+  /* Day detail modal */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+    z-index: 200; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: white; border-radius: var(--radius); padding: 24px; width: 100%; max-width: 480px; max-height: 85vh; overflow-y: auto; }
+  .modal .close-x { float: right; background: none; border: none; font-size: 1.3rem; cursor: pointer; color: var(--gray-500); }
+  /* Slots */
+  .slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+  .slot {
+    border: 1px solid var(--gray-300); border-radius: 8px; padding: 8px; text-align: center;
+    font-size: 0.8rem; cursor: pointer;
+  }
+  .slot.free:hover { background: var(--primary-light); border-color: var(--primary); }
+  .slot.booked { background: var(--gray-100); color: var(--gray-500); cursor: not-allowed; }
+  .slot.booked small { display: block; font-size: 0.68rem; }
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--gray-100); }
+  th { color: var(--gray-500); font-size: 0.78rem; text-transform: uppercase; }
+  .badge { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 0.75rem; font-weight: 600; }
+  .badge.pending { background: var(--warning-light); color: #92400e; }
+  .badge.approved { background: var(--success-light); color: #065f46; }
+  .badge.rejected { background: var(--danger-light); color: #991b1b; }
+  .empty { text-align: center; color: var(--gray-500); padding: 30px 0; font-size: 0.9rem; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--gray-900); color: white; padding: 12px 22px; border-radius: 10px;
+    font-size: 0.9rem; z-index: 300; display: none; box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+  }
+  .toast.show { display: block; animation: fadein 0.2s; }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+  .hint { font-size: 0.8rem; color: var(--gray-500); margin-top: 4px; }
+  .install-btn {
+    background: rgba(255,255,255,0.18); color: white; border: 1px solid rgba(255,255,255,0.5);
+    border-radius: 8px; padding: 8px 14px; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+  }
+  .install-btn:hover { background: rgba(255,255,255,0.28); }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .notif-circle {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 64px; height: 64px; border-radius: 50%;
+    background: rgba(255,255,255,0.16); border: 2px solid rgba(255,255,255,0.6);
+    color: white; cursor: pointer; font-size: 0.68rem; font-weight: 600; gap: 1px;
+  }
+  .notif-circle:hover { background: rgba(255,255,255,0.3); }
+  .notif-circle .bell { font-size: 1.25rem; line-height: 1; }
+  .profile-chip {
+    display: flex; align-items: center; gap: 10px; cursor: pointer;
+    background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.45);
+    border-radius: 999px; padding: 6px 14px 6px 6px;
+  }
+  .profile-chip:hover { background: rgba(255,255,255,0.26); }
+  .avatar {
+    width: 40px; height: 40px; border-radius: 50%; background: white; color: var(--primary-dark);
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.95rem;
+  }
+  .profile-info { display: flex; flex-direction: column; line-height: 1.25; }
+  .profile-name { font-size: 0.88rem; font-weight: 700; }
+  .profile-email { font-size: 0.72rem; opacity: 0.85; }
+  /* chat */
+  /* WhatsApp-style chat */
+  .chat-box {
+    display: flex; flex-direction: column; gap: 4px; margin-top: 12px;
+    max-height: 320px; overflow-y: auto; padding: 12px;
+    background: #e5ddd5; border-radius: 10px;
+    background-image: linear-gradient(rgba(228,221,213,0.9), rgba(228,221,213,0.94));
+  }
+  .chat-msg {
+    max-width: 78%; padding: 7px 11px 5px; font-size: 0.86rem; line-height: 1.35;
+    border-radius: 10px; position: relative; box-shadow: 0 1px 1px rgba(0,0,0,0.12);
+    word-wrap: break-word;
+  }
+  .chat-msg.mine {
+    background: #dcf8c6; color: #111; align-self: flex-end;
+    border-bottom-right-radius: 2px;
+  }
+  .chat-msg.theirs {
+    background: #ffffff; color: #111; align-self: flex-start;
+    border-bottom-left-radius: 2px;
+  }
+  .chat-msg .chat-sender { font-size: 0.72rem; font-weight: 700; color: #075e54; display: block; }
+  .chat-msg time {
+    display: block; font-size: 0.62rem; color: rgba(0,0,0,0.45);
+    text-align: right; margin-top: 2px; float: right; margin-left: 8px;
+  }
+  .chat-day-divider {
+    align-self: center; background: rgba(255,255,255,0.85); color: #555;
+    font-size: 0.68rem; padding: 3px 10px; border-radius: 8px; margin: 4px 0;
+  }
+  .chat-input-row { display: flex; gap: 8px; margin-top: 10px; }
+  .chat-input-row input { flex: 1; border-radius: 999px; }
+  .chat-input-row .btn { border-radius: 50%; width: 42px; height: 42px; padding: 0; margin-top: 0; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; }
+  .reason-block { background: var(--warning-light); border-radius: 8px; padding: 10px 12px; font-size: 0.85rem; margin-top: 8px; color: #92400e; }
+  /* AI chatbot */
+  .chatbot-fab {
+    position: fixed; bottom: 22px; right: 22px; width: 60px; height: 60px;
+    border-radius: 50%; background: var(--primary); color: white; font-size: 1.6rem;
+    border: none; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.25); z-index: 400;
+  }
+  .chatbot-fab:hover { background: var(--primary-dark); }
+  .chatbot-panel {
+    display: none; position: fixed; bottom: 95px; right: 22px; width: 340px; max-width: 90vw;
+    height: 460px; background: white; border-radius: 14px; z-index: 400;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3); flex-direction: column; overflow: hidden;
+  }
+  .chatbot-panel.open { display: flex; }
+  .chatbot-header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: white;
+    padding: 12px 16px; font-weight: 600; display: flex; justify-content: space-between; align-items: center;
+  }
+  .chatbot-close { background: none; border: none; color: white; font-size: 1rem; cursor: pointer; }
+  .chatbot-messages { flex: 1; overflow-y: auto; padding: 12px; background: #e5ddd5; display: flex; flex-direction: column; gap: 6px; }
+  .chatbot-msg { max-width: 85%; padding: 8px 12px; border-radius: 10px; font-size: 0.85rem; line-height: 1.4; white-space: pre-wrap; }
+  .chatbot-msg.user { background: #dcf8c6; align-self: flex-end; border-bottom-right-radius: 2px; }
+  .chatbot-msg.bot { background: white; align-self: flex-start; border-bottom-left-radius: 2px; }
+  .chatbot-msg.bot.src-gemini::after { content: " · AI"; font-size: 0.6rem; color: #999; }
+  .chatbot-input-row { display: flex; gap: 8px; padding: 10px; background: white; }
+  .chatbot-input-row input { flex: 1; border-radius: 999px; }
+  /* event card dual buttons + capacity bar */
+  .dual-btn-row { display: flex; gap: 10px; margin-top: 12px; }
+  .dual-btn-row .btn { flex: 1; margin-top: 0; text-align: center; }
+  .organizer-btn { background: var(--gray-700); }
+  .organizer-btn:hover { background: var(--gray-900); }
+  .participate-btn { background: var(--success); }
+  .participate-btn:hover { background: #047857; }
+  .pax-bar-wrap { background: var(--gray-200); border-radius: 999px; height: 8px; margin-top: 10px; overflow: hidden; }
+  .pax-bar { background: var(--success); height: 100%; border-radius: 999px; transition: width 0.3s; }
+  .full-text { color: var(--danger); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏛️ CampusEvent <span>Universiti Malaya venue booking &amp; recommendations</span></h1>
+  <div class="header-right">
+    <div class="profile-chip" id="profileChip" style="display:none" onclick="openProfileModal()">
+      <div class="avatar" id="avatarInitials">?</div>
+      <div class="profile-info">
+        <span class="profile-name" id="chipName"></span>
+        <span class="profile-email" id="chipEmail"></span>
+      </div>
+    </div>
+    <div class="bell-wrap">
+      <button class="notif-circle" onclick="toggleNotifPanel(event)">
+        <span class="bell">🔔</span>
+        <span class="notif-circle-label">Notification</span>
+      </button>
+      <div class="bell-badge" id="bellBadge" style="display:none">0</div>
+      <div class="notif-panel" id="notifPanel"></div>
+    </div>
+    <button class="install-btn" id="installBtn" style="display:none">⬇️ Install App</button>
+  </div>
+</header>
+
+<nav>
+  <button data-page="discover" class="active">Discover Events</button>
+  <button data-page="venues">Venues</button>
+  <button data-page="recommend">Find a Venue</button>
+  <button data-page="calendar">My Calendar</button>
+  <button data-page="mybookings">My Bookings</button>
+  <button data-page="admin">Admin</button>
+  <button data-page="manage">Manage Venues</button>
+</nav>
+
+<main>
+  <!-- DISCOVER EVENTS -->
+  <section class="page active" id="page-discover">
+    <div class="card" id="loginCard">
+      <h2 id="authTitle">Login to CampusEvent</h2>
+      <div style="display:flex; gap:10px; margin:10px 0;">
+        <button class="btn sm" id="tabStudent" style="margin-top:0" onclick="setLoginMode('student')">🎓 Student</button>
+        <button class="btn sm secondary" id="tabStaff" style="margin-top:0" onclick="setLoginMode('staff')">🏢 Staff / Admin</button>
+      </div>
+      <p class="hint" id="authHint" style="margin-top:0"></p>
+      <label id="loginEmailLabel">Student email</label>
+      <input id="loginEmail" placeholder="yourname@siswa.um.edu.my">
+      <div id="signupFields" style="display:none">
+        <label>Full name</label>
+        <input id="signupName" placeholder="e.g. Ali Zakaria">
+        <label id="signupMatricLabel">Matric number</label>
+        <input id="signupMatric" placeholder="e.g. 26004530">
+        <label>Contact number</label>
+        <input id="signupContact" type="tel" placeholder="e.g. 012-345 6789">
+        <label id="signupCourseLabel" style="display:none">Course / Faculty</label>
+        <input id="signupCourse" style="display:none" placeholder="e.g. Bachelor of Computer Science">
+      </div>
+      <button class="btn" id="authBtn" onclick="login()">🔐 Login</button>
+      <p class="hint" id="switchModeHint" style="margin-top:8px"></p>
+    </div>
+    </div>
+    <div class="card" id="userCard" style="display:none">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div>
+          <h2 style="margin-bottom:2px">👋 <span id="userName"></span></h2>
+          <p class="hint" style="margin-top:0" id="userEmail"></p>
+        </div>
+        <button class="btn secondary sm" onclick="logout()">Logout</button>
+      </div>
+      <p class="hint">🔔 <span id="reminderInfo"></span></p>
+    </div>
+    <div class="card">
+      <h2>Upcoming Events at UM</h2>
+      <p class="hint" style="margin-top:0">Confirmed events open to all UM students. Join one and it goes on your calendar with a reminder the day before.<br>
+      🎤 Want to organize your own event? Go to <b>Find a Venue</b> or <b>Venues</b> to book a place.</p>
+      <div id="eventList"></div>
+    </div>
+    <div class="card" id="myEventsCard" style="display:none">
+      <h2>Events I'm Attending</h2>
+      <div id="myEventsList"></div>
+    </div>
+    <div class="card" id="myOrganizingCard" style="display:none">
+      <h2>Events I'm Organizing</h2>
+      <p class="hint" style="margin-top:0">Your booking requests and their approval status.</p>
+      <div id="myOrganizingList"></div>
+    </div>
+  </section>
+
+  <!-- VENUES -->
+  <section class="page" id="page-venues">
+    <div class="card">
+      <h2>All Venues</h2>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+        <select id="venueFilterType" style="width:auto" onchange="renderVenues()">
+          <option value="">All activity types</option>
+        </select>
+        <input id="venueSearch" placeholder="Search venue name..." style="width:auto; flex:1; min-width:180px" oninput="renderVenues()">
+      </div>
+      <div class="venue-grid" id="venueGrid"></div>
+    </div>
+  </section>
+
+  <!-- RECOMMEND -->
+  <section class="page" id="page-recommend">
+    <div class="card">
+      <h2>Find the Best Venue</h2>
+      <p class="hint" style="margin-top:0">Tell us about your event and we'll rank venues that fit.</p>
+      <div class="form-row">
+        <div>
+          <label>Event name</label>
+          <input id="recEventName" placeholder="e.g. Coding Club Workshop">
+        </div>
+        <div>
+          <label>Activity type</label>
+          <select id="recActivity"></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div>
+          <label>Expected participants</label>
+          <input id="recHeadcount" type="number" min="1" placeholder="e.g. 50">
+        </div>
+        <div>
+          <label>Date</label>
+          <input id="recDate" type="date">
+        </div>
+      </div>
+      <div class="form-row">
+        <div>
+          <label>Preferred time slot</label>
+          <select id="recTime">
+            <option value="">Any time</option>
+            <option value="08:00-10:00">08:00–10:00</option>
+            <option value="10:00-12:00">10:00–12:00</option>
+            <option value="13:00-15:00">13:00–15:00</option>
+            <option value="15:00-17:00">15:00–17:00</option>
+            <option value="18:00-21:00">18:00–21:00</option>
+          </select>
+        </div>
+        <div>
+          <label>Organizer name</label>
+          <input id="recOrganizer" placeholder="Your name / club">
+        </div>
+      </div>
+      <button class="btn" onclick="getRecommendations()">🔍 Get Recommendations</button>
+      <div id="recResults" style="margin-top:18px"></div>
+    </div>
+  </section>
+
+  <!-- CALENDAR -->
+  <section class="page" id="page-calendar">
+    <div class="card">
+      <div class="cal-header">
+        <button onclick="calMove(-1)">‹ Prev</button>
+        <h2 id="calTitle" style="margin:0"></h2>
+        <button onclick="calMove(1)">Next ›</button>
+      </div>
+      <p class="hint" style="margin-top:0; margin-bottom:10px">Indigo = events you're attending · Purple = your booking requests · Gray/other = venue bookings</p>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+  </section>
+
+  <!-- MY BOOKINGS -->
+  <section class="page" id="page-mybookings">
+    <div class="card">
+      <h2>My Booking Requests</h2>
+      <div id="myBookingsTable"></div>
+    </div>
+  </section>
+
+  <!-- ADMIN -->
+  <section class="page" id="page-admin">
+    <div class="card">
+      <h2>Admin — Booking Requests</h2>
+      <p class="hint" style="margin-top:0">Approve or reject requests. Approved events appear on the calendar.</p>
+      <div id="adminTable"></div>
+    </div>
+  </section>
+
+  <!-- MANAGE VENUES -->
+  <section class="page" id="page-manage">
+    <div class="card">
+      <h2>Add / Edit Venue</h2>
+      <div class="form-row">
+        <div>
+          <label>Venue name</label>
+          <input id="mvName" placeholder="e.g. Main Hall B">
+        </div>
+        <div>
+          <label>Capacity (students)</label>
+          <input id="mvCapacity" type="number" min="1">
+        </div>
+      </div>
+      <div class="form-row">
+        <div>
+          <label>Suitable activity types</label>
+          <div id="mvActivityChecks" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; font-size:0.85rem;"></div>
+        </div>
+        <div>
+          <label>Facilities</label>
+          <input id="mvFacilities" placeholder="e.g. projector, sound system, AC">
+        </div>
+      </div>
+      <input type="hidden" id="mvEditId" value="">
+      <button class="btn" onclick="saveVenue()">💾 Save Venue</button>
+      <button class="btn secondary" id="mvCancelBtn" style="display:none" onclick="resetVenueForm()">Cancel edit</button>
+    </div>
+    <div class="card">
+      <h2>Existing Venues</h2>
+      <div id="manageTable"></div>
+    </div>
+  </section>
+</main>
+
+<!-- AI CHATBOT -->
+<button class="chatbot-fab" id="chatbotFab" onclick="toggleChatbot()" title="Ask me anything about venues!">🤖</button>
+<div class="chatbot-panel" id="chatbotPanel">
+  <div class="chatbot-header">
+    <span>🤖 CampusEvent Assistant</span>
+    <button class="chatbot-close" onclick="toggleChatbot()">✕</button>
+  </div>
+  <div class="chatbot-messages" id="chatbotMessages"></div>
+  <div class="chatbot-input-row">
+    <input id="chatbotInput" placeholder="e.g. I need a venue for 100 students…" onkeydown="if(event.key==='Enter'){event.preventDefault(); sendChatbotMsg();}">
+    <button class="btn sm" onclick="sendChatbotMsg()">➤</button>
+  </div>
+</div>
+
+<!-- Day detail / booking modal -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <button class="close-x" onclick="closeModal()">✕</button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const TIME_SLOTS = ["08:00-10:00","10:00-12:00","13:00-15:00","15:00-17:00","18:00-21:00"];
+
+const ACTIVITY_TYPES = ["Lecture / Seminar","Workshop","Club Meeting","Sports","Concert / Performance","Exam","Ceremony","Study Group"];
+
+let venues = [];
+let bookings = []; // {id, venueId, date:'YYYY-MM-DD', slot, eventName, organizer, headcount, paxLimit, activity, status, requesterEmail, reason, chat, createdAt}
+let leaveRequests = []; // {id, bookingId, email, name, reason, status:'pending'|'approved'|'rejected', createdAt}
+let notifications = [];  // admin/organizer feed
+let broadcasts = [];     // event announcements visible to every student
+
+let user = "Student"; // organizer identity fallback
+let session = null;   // { name, email } of logged-in student
+let participations = []; // { email, bookingId, joinedAt, reminded }
+let userNotifs = [];  // per-user notifications: { email, text, at }
+
+let calYear, calMonth; // 1-12
+
+/* ---------- persistence: ALL data lives in the Java backend ----------
+ * The frontend is only a screen layer. Every read is a GET /api/state;
+ * every write calls a Java API endpoint that enforces the business rules.
+ * The backend saves everything to data/campusevent.txt (file I/O rule).
+ */
+async function api(path, params) {
+  const body = new URLSearchParams(params || {}).toString();
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);   // Java custom exceptions arrive here
+  return data;
+}
+async function refreshState() {
+  // viewer identity: the Java backend only includes chats we are allowed to see
+  const email = session ? encodeURIComponent(session.email) : "";
+  const role = session ? encodeURIComponent(session.role || "") : "";
+  const res = await fetch(`/api/state?email=${email}&role=${role}`);
+  const s = await res.json();
+  venues = s.venues;
+  bookings = s.bookings;
+  broadcasts = s.broadcasts || [];
+}
+function save() { /* writes go through the Java API; nothing stored in the browser */ }
+/* ---------- helpers ---------- */
+function $(id){ return document.getElementById(id); }
+function venueById(id){ return venues.find(v => v.id === id); }
+function fmtDate(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function todayStr(){ return fmtDate(new Date()); }
+function prettyDate(s){
+  const [y,m,d] = s.split('-').map(Number);
+  return new Date(y, m-1, d).toLocaleDateString(undefined, { weekday:'short', year:'numeric', month:'short', day:'numeric' });
+}
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2600);
+}
+function notify(text) {
+  notifications.unshift({ text, at: Date.now() });
+  notifications = notifications.slice(0, 30);
+  renderBell();
+}
+function nextId(arr){ return arr.length ? Math.max(...arr.map(x=>x.id)) + 1 : 1; }
+
+/* ---------- poster preview in booking form ---------- */
+document.addEventListener("change", e => {
+  if (e.target && e.target.id === "bfPoster" && e.target.files && e.target.files[0]) {
+    const preview = $("bfPosterPreview");
+    preview.src = URL.createObjectURL(e.target.files[0]);
+    preview.style.display = "block";
+  }
+});
+
+/* ---------- navigation ---------- */
+document.querySelectorAll("nav button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+    $("page-" + btn.dataset.page).classList.add("active");
+    if (btn.dataset.page === "calendar") renderCalendar();
+    if (btn.dataset.page === "discover") renderDiscover();
+    if (btn.dataset.page === "mybookings") renderMyBookings();
+    if (btn.dataset.page === "admin") renderAdmin();
+    if (btn.dataset.page === "manage") renderManage();
+    if (btn.dataset.page === "venues") renderVenues();
+  });
+});
+
+/* ---------- notifications (badge = unread only) ---------- */
+// last time the user opened the notification panel; anything newer is "unread"
+function lastReadKey(){ return "um_lastRead_" + (session ? session.email : "guest"); }
+function getLastRead(){ return Number(localStorage.getItem(lastReadKey()) || 0); }
+function setLastRead(t){ localStorage.setItem(lastReadKey(), String(t)); }
+
+function toggleNotifPanel(e){
+  if (e) e.stopPropagation();
+  const panel = $("notifPanel");
+  const opening = !panel.classList.contains("open");
+  panel.classList.toggle("open");
+  renderNotifs();
+  // opening the panel marks everything as read -> badge disappears
+  if (opening) setLastRead(Date.now());
+  renderBell();
+}
+function countUnread(){
+  let count = 0;
+  const lr = getLastRead();
+  // personal notifications (welcome, chat replies, reminders)
+  if (session) {
+    count += userNotifs.filter(n => n.email === session.email && n.at > lr).length;
+  }
+  // event broadcasts (visible to everyone)
+  count += broadcasts.filter(b => b.at > lr).length;
+  // staff: pending booking requests they haven't decided yet
+  if (session && session.role === "ADMIN") {
+    count += bookings.filter(b => (b.status||"").toLowerCase() === "pending" && b.createdAt > lr).length;
+  }
+  return count;
+}
+function renderBell(){
+  const count = countUnread();
+  const badge = $("bellBadge");
+  if (count > 0) { badge.style.display = "block"; badge.textContent = count; }
+  else badge.style.display = "none";
+}
+function renderNotifs(){
+  const panel = $("notifPanel");
+  const lr = getLastRead();
+  const items = [];
+  if (session) {
+    userNotifs.filter(n => n.email === session.email && n.at > lr).forEach(n =>
+      items.push(`<div class="notif-item">${n.text}<time>${new Date(n.at).toLocaleString()}</time></div>`));
+  }
+  broadcasts.filter(b => b.at > lr).forEach(b =>
+    items.push(`<div class="notif-item">📢 ${b.text}<time>${new Date(b.at).toLocaleString()}</time></div>`));
+  panel.innerHTML = items.length ? items.join("") : '<div class="notif-item">No unread notifications. 🎉</div>';
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest(".bell-wrap")) $("notifPanel").classList.remove("open");
+});
+document.addEventListener("click", e => {
+  if (!e.target.closest(".notif-panel") && !e.target.closest(".notif-circle")) $("notifPanel").classList.remove("open");
+});
+
+/* ---------- venues page ---------- */
+function renderVenues(){
+  const typeSel = $("venueFilterType");
+  if (typeSel.options.length <= 1) {
+    ACTIVITY_TYPES.forEach(t => {
+      const o = document.createElement("option"); o.value = t; o.textContent = t; typeSel.appendChild(o);
+    });
+  }
+  const q = $("venueSearch").value.toLowerCase();
+  const ft = typeSel.value;
+  const list = venues.filter(v =>
+    (!ft || v.activities.includes(ft)) &&
+    (!q || v.name.toLowerCase().includes(q))
+  );
+  $("venueGrid").innerHTML = list.length ? list.map(v => `
+    <div class="card venue-card" onclick="openVenueDay(${v.id}, '${todayStr()}')">
+      <span class="type-chip">${v.activities[0]}</span>
+      <h3 style="margin-top:8px">${v.name}</h3>
+      <div class="venue-meta">
+        <span>👥 ${v.capacity} seats</span>
+        <span>📅 ${bookingsFor(v.id).filter(b=>(b.status||"").toLowerCase()==="approved").length} upcoming bookings</span>
+      </div>
+      <div class="venue-facilities">🛠 ${v.facilities}</div>
+      <div class="hint">Tap to view schedule &amp; book a time</div>
+    </div>
+  `).join("") : '<div class="empty">No venues match your filter.</div>';
+}
+function bookingsFor(venueId){ return bookings.filter(b => b.venueId === venueId && b.date >= todayStr()); }
+
+/* ---------- venue day modal (click a venue -> pick a time slot) ---------- */
+function openModal(html){ $("modalContent").innerHTML = html; $("modalBackdrop").classList.add("open"); }
+function closeModal(){ $("modalBackdrop").classList.remove("open"); }
+
+function openVenueDay(venueId, date){
+  const v = venueById(venueId);
+  if (!v) return;
+  renderVenueDayModal(venueId, date);
+}
+function renderVenueDayModal(venueId, date){
+  const v = venueById(venueId);
+  const dayBookings = bookings.filter(b => b.venueId === venueId && b.date === date && (b.status||"").toLowerCase() !== "rejected");
+  const slotHtml = TIME_SLOTS.map(s => {
+    const b = dayBookings.find(x => x.slot === s);
+    if (b) {
+      return `<div class="slot booked">${s}<small>${b.eventName} (${b.status})</small></div>`;
+    }
+    return `<div class="slot free" onclick="openBookForm(${venueId},'${date}','${s}')">${s}<small>Available</small></div>`;
+  }).join("");
+  openModal(`
+    <h2>${v.name}</h2>
+    <p class="hint">👥 ${v.capacity} seats · 🛠 ${v.facilities} · Suitable: ${v.activities.join(", ")}</p>
+    <label style="margin-top:16px">Date</label>
+    <input type="date" value="${date}" onchange="renderVenueDayModal(${venueId}, this.value)">
+    <h3 style="margin-top:16px">Time slots — click an available slot to book</h3>
+    <div class="slot-grid">${slotHtml}</div>
+  `);
+}
+
+/* ---------- booking form ---------- */
+function openBookForm(venueId, date, slot){
+  const v = venueById(venueId);
+  const opts = ACTIVITY_TYPES.map(t => `<option value="${t}" ${v.activities.includes(t) ? "" : ""}>${t}</option>`).join("");
+  openModal(`
+    <h2>Book ${v.name}</h2>
+    <p class="hint">${prettyDate(date)} · ${slot}</p>
+    <label>Event name</label>
+    <input id="bfName" placeholder="e.g. Coding Club Workshop">
+    <label>Activity type</label>
+    <select id="bfActivity">${opts}</select>
+    <label>Booked by (who is booking this place)</label>
+    <input id="bfOrganizer" placeholder="Full name of the person booking">
+    <label>Contact number</label>
+    <input id="bfContact" type="tel" placeholder="e.g. 012-345 6789">
+    <label>Participant limit (how many students can join)</label>
+    <input id="bfPaxLimit" type="number" min="1" placeholder="e.g. 150">
+    <label>Why do you need this venue?</label>
+    <textarea id="bfReason" rows="3" placeholder="Describe your event and why this venue is suitable — helps the admin approve faster."></textarea>
+    <label>Event picture (poster/flyer) — participants will see it</label>
+    <input id="bfPoster" type="file" accept="image/png,image/jpeg,image/gif">
+    <img id="bfPosterPreview" style="display:none; max-width:100%; max-height:180px; border-radius:8px; margin-top:8px" alt="preview">
+    <p class="hint">Your request will be sent to the admin. The admin can reply to you in the chat.</p>
+    <button class="btn" onclick="submitBooking(${venueId},'${date}','${slot}')">📨 Submit Request</button>
+    <button class="btn secondary" onclick="renderVenueDayModal(${venueId},'${date}')">← Back</button>
+  `);
+}
+async function submitBooking(venueId, date, slot){
+  const name = $("bfName").value.trim();
+  const activity = $("bfActivity").value;
+  const paxLimit = parseInt($("bfPaxLimit").value, 10);
+  const org = $("bfOrganizer").value.trim();
+  const contact = $("bfContact").value.trim();
+  const reason = $("bfReason").value.trim();
+  if (!name) { toast("Please enter an event name."); return; }
+  if (!org) { toast("Please write who is booking this place."); return; }
+  if (!contact) { toast("Please enter a contact number."); return; }
+  if (!/^[0-9+()\-.\s]{7,}$/.test(contact)) { toast("Contact number looks invalid (e.g. 012-345 6789)."); return; }
+  if (!paxLimit || paxLimit < 1) { toast("Please set a participant limit for joining students."); return; }
+  try {
+    const created = await api("/api/bookings/create", {
+      venueId, date, slot, eventName: name, activity,
+      headcount: paxLimit, paxLimit, organizer: org, contact,
+      requesterEmail: session ? session.email : "", reason
+    });
+    // upload the event picture if one was chosen
+    const fileInput = $("bfPoster");
+    if (fileInput.files && fileInput.files[0]) {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = reject;
+        r.readAsDataURL(fileInput.files[0]);
+      });
+      try {
+        await api("/api/upload-poster", { bookingId: created.id, data: dataUrl });
+      } catch (upErr) { toast("Picture too big or failed: " + upErr.message); }
+    }
+    await refreshState();
+    notify(`📨 Request submitted: "${name}" on ${prettyDate(date)} ${slot}.`);
+    toast("Booking request submitted! Waiting for admin approval.");
+    renderBell(); renderVenues();
+    closeModal();
+  } catch (e) {
+    toast(e.message);   // e.g. SlotTakenException message from Java
+  }
+}
+
+/* ---------- login (email only) vs signup (full profile) ---------- */
+let loginMode = "student";
+function setLoginMode(mode){
+  loginMode = mode;
+  $("tabStudent").className = mode === "student" ? "btn sm" : "btn sm secondary";
+  $("tabStaff").className = mode === "staff" ? "btn sm" : "btn sm secondary";
+  renderAuthUI();
+}
+function renderAuthUI(){
+  const staff = loginMode === "staff";
+  $("loginEmail").placeholder = staff ? "yourname@um.edu.my" : "yourname@siswa.um.edu.my";
+  $("loginEmailLabel").textContent = staff ? "Staff email" : "Student email";
+  $("signupMatricLabel").textContent = staff ? "Staff number" : "Matric number";
+  $("authHint").textContent = $("authBtn").dataset.mode === "signup"
+    ? (staff ? "Create a staff account with your @um.edu.my email and profile details."
+             : "Create your student account with your @siswa.um.edu.my email and profile details.")
+    : (staff ? "Staff review and approve booking requests. Use your @um.edu.my staff email."
+             : "Login with the @siswa.um.edu.my email you signed up with.");
+}
+function toggleSignupMode(){
+  const btn = $("authBtn");
+  const toSignup = btn.dataset.mode !== "signup";
+  btn.dataset.mode = toSignup ? "signup" : "login";
+  btn.textContent = toSignup ? "✅ Create Account" : "🔐 Login";
+  $("authTitle").textContent = toSignup ? "Sign Up" : "Login to CampusEvent";
+  $("signupFields").style.display = toSignup ? "block" : "none";
+  $("signupCourseLabel").style.display = (toSignup && loginMode === "student") ? "block" : "none";
+  $("signupCourse").style.display = (toSignup && loginMode === "student") ? "block" : "none";
+  $("switchModeHint").innerHTML = toSignup
+    ? 'Already have an account? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Log in</a>'
+    : 'New here? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Sign up</a> to create your profile.';
+  renderAuthUI();
+}
+async function login(){
+  const btn = $("authBtn");
+  const isSignup = btn.dataset.mode === "signup";
+  const email = $("loginEmail").value.trim().toLowerCase();
+  if (isSignup) {
+    const name = $("signupName").value.trim();
+    const matricNo = $("signupMatric").value.trim();
+    const contact = $("signupContact").value.trim();
+    const course = $("signupCourse") ? $("signupCourse").value.trim() : "";
+    if (!name) { toast("Please enter your full name."); return; }
+    if (!matricNo) { toast(loginMode === "staff" ? "Please enter your staff number." : "Please enter your matric number."); return; }
+    if (!contact) { toast("Please enter your contact number."); return; }
+    try {
+      const u = await api("/api/signup", { email, name, course, matricNo, contact });
+      session = { email: u.email, name: u.name, role: u.role, course: u.course };
+      localStorage.setItem("um_session", JSON.stringify(session));
+      notifyUser("👋 Welcome, " + u.name + "! Your account is created.");
+      renderSession(); renderProfileChip(); renderDiscover();
+      toast("Account created for " + u.email);
+    } catch (e) { toast(e.message); }
+  } else {
+    try {
+      const u = await api("/api/login", { email });
+      session = { email: u.email, name: u.name, role: u.role, course: u.course };
+      localStorage.setItem("um_session", JSON.stringify(session));
+      // no notification on login — the greeting lives on the Discover page card
+      renderSession(); renderProfileChip(); renderDiscover();
+      toast("Logged in as " + u.email);
+    } catch (e) { toast(e.message); }
+  }
+}
+function logout(){
+  session = null;
+  localStorage.removeItem("um_session");
+  renderSession(); renderProfileChip(); renderDiscover();
+}
+function renderSession(){
+  if (session) {
+    $("loginCard").style.display = "none";
+    $("userCard").style.display = "block";
+    $("userName").textContent = session.name;
+    $("userEmail").textContent = session.email;
+    // role-based tabs: staff only review bookings (Admin); students get venue/event tabs
+    const isStaff = session.role === "ADMIN";
+    document.querySelector('nav button[data-page="admin"]').style.display = isStaff ? "" : "none";
+    document.querySelector('nav button[data-page="manage"]').style.display = "none";
+    document.querySelector('nav button[data-page="venues"]').style.display = isStaff ? "none" : "";
+    document.querySelector('nav button[data-page="recommend"]').style.display = isStaff ? "none" : "";
+    if (isStaff) {
+      $("reminderInfo").textContent = "Staff account: review and approve booking requests in the Admin tab.";
+    } else {
+      const mine = bookings.filter(b => isJoined(b.id)).length;
+      $("reminderInfo").textContent = mine
+        ? `You're attending ${mine} event${mine>1?"s":""}. A reminder is sent the day before each one.`
+        : "Join any event below and it will be stored in your calendar with a day-before reminder.";
+    }
+  } else {
+    $("loginCard").style.display = "block";
+    $("userCard").style.display = "none";
+    // logged out: show neutral default (student tabs, hide admin-only)
+    document.querySelector('nav button[data-page="admin"]').style.display = "none";
+    document.querySelector('nav button[data-page="manage"]').style.display = "none";
+    document.querySelector('nav button[data-page="recommend"]').style.display = "";
+    document.querySelector('nav button[data-page="venues"]').style.display = "";
+  }
+}
+function notifyUser(text){
+  if (!session) return;
+  userNotifs.unshift({ email: session.email, text, at: Date.now() });
+  userNotifs = userNotifs.slice(0, 100);
+  renderBell();
+}
+
+/* ---------- profile chip & modal ---------- */
+function initialsOf(name){
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?";
+}
+function renderProfileChip(){
+  if (session) {
+    $("profileChip").style.display = "flex";
+    $("chipName").textContent = session.name;
+    $("chipEmail").textContent = session.email;
+    $("avatarInitials").textContent = initialsOf(session.name);
+  } else {
+    $("profileChip").style.display = "none";
+  }
+}
+async function openProfileModal(){
+  if (!session) return;
+  openModal(`
+    <h2>My Profile</h2>
+    <div class="profile-chip" style="background:var(--primary-light); border-color:var(--primary)">
+      <div class="avatar">${initialsOf(session.name)}</div>
+      <div class="profile-info">
+        <span class="profile-name" style="color:var(--primary-dark)">${session.name}</span>
+        <span class="profile-email" style="color:var(--gray-700)">${session.email}</span>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:12px">Update your profile — it stays saved in your account and loads automatically every time you log in.</p>
+    <label>Full name</label>
+    <input id="pfName" value="${session.name}">
+    <label>Matric / staff number</label>
+    <input id="pfMatric" value="">
+    <label>Contact number</label>
+    <input id="pfContact" type="tel" value="">
+    ${session.role === "STUDENT" ? `<label>Course / Faculty</label>
+    <input id="pfCourse" value="${session.course || ""}">` : ""}
+    <div id="pfMsg" class="hint" style="margin-top:6px"></div>
+    <button class="btn" onclick="saveProfile()">💾 Save Profile</button>
+    <button class="btn secondary" onclick="logout(); closeModal()">Logout</button>
+    <button class="btn secondary" onclick="closeModal()">Close</button>
+  `);
+  // load the saved private fields from the Java backend
+  try {
+    const me = await api("/api/profile/me", { email: session.email });
+    $("pfMatric").value = me.matricNo || "";
+    $("pfContact").value = me.contact || "";
+    if ($("pfCourse")) $("pfCourse").value = me.course || "";
+  } catch (e) { $("pfMsg").textContent = "Could not load saved profile: " + e.message; }
+}
+async function saveProfile(){
+  const name = $("pfName").value.trim();
+  const matricNo = $("pfMatric").value.trim();
+  const contact = $("pfContact").value.trim();
+  const course = $("pfCourse") ? $("pfCourse").value.trim() : "";
+  if (!name) { toast("Please enter your full name."); return; }
+  if (!matricNo) { toast("Please enter your matric/staff number."); return; }
+  if (!contact) { toast("Please enter your contact number."); return; }
+  try {
+    const me = await api("/api/profile/update", {
+      email: session.email, name, matricNo, contact, course
+    });
+    session.name = me.name;
+    if (me.course) session.course = me.course;
+    localStorage.setItem("um_session", JSON.stringify(session));
+    renderProfileChip();
+    $("pfMsg").textContent = "✅ Profile saved — it will load automatically next time you log in.";
+    toast("Profile updated and saved.");
+  } catch (e) { $("pfMsg").textContent = "⚠️ " + e.message; }
+}
+
+/* ---------- discover events / participate ---------- */
+function confirmedEvents(){
+  return bookings.filter(b => (b.status||"").toLowerCase() === "approved" && b.date >= todayStr())
+                 .sort((a,b) => (a.date + a.slot).localeCompare(b.date + b.slot));
+}
+function joinedCount(id){
+  const b = bookings.find(x => x.id === id);
+  return b ? (b.going || 0) : 0;
+}
+function pendingLeaveFor(id){
+  // leave requests for MY events are returned by the Java backend inside each booking
+  return false; // frontend cannot see others' pending state; organizer view uses booking.leaveRequests
+}
+function isJoined(id){
+  const b = bookings.find(x => x.id === id);
+  return !!(session && b && (b.participants || []).some(p => p.email === session.email));
+}
+function renderDiscover(){
+  const evs = confirmedEvents();
+  $("eventList").innerHTML = evs.length ? evs.map(b => {
+    const v = venueById(b.venueId);
+    const going = joinedCount(b.id);
+    const limit = b.paxLimit || b.headcount;
+    const full = going >= limit;
+    const joined = isJoined(b.id);
+    const pct = Math.min(100, Math.round(going / limit * 100));
+    const posterImg = b.poster ? `<img src="/${b.poster}" alt="${b.eventName} poster" style="width:100%; max-height:200px; object-fit:cover; border-radius:8px; margin-top:8px">` : "";
+    return `<div class="rec-card event-card">
+      <span class="badge approved">${b.activity}</span>
+      ${posterImg}
+      <h3 style="margin-top:6px">${b.eventName}</h3>
+      <p class="hint" style="margin-top:0">📅 ${prettyDate(b.date)} · ⏰ ${b.slot} · 📍 ${v ? v.name : "?"} · by ${b.organizer}</p>
+      <div class="pax-bar-wrap" title="${going} of ${limit} places taken">
+        <div class="pax-bar" style="width:${pct}%"></div>
+      </div>
+      <p class="hint ${full ? 'full-text' : ''}">${full ? "😔 Sorry, we are full!" : `👥 ${going} / ${limit} places taken`}</p>
+      <div class="dual-btn-row">
+        ${joined
+          ? (pendingLeaveFor(b.id)
+            ? `<button class="btn sm participate-btn" disabled style="opacity:0.55; cursor:not-allowed">⏳ Leave requested</button>`
+            : `<button class="btn sm danger participate-btn" onclick="openLeaveModal(${b.id})">✓ Going — request to leave</button>`)
+          : (full
+            ? `<button class="btn sm participate-btn" disabled style="opacity:0.55; cursor:not-allowed">😔 Full</button>`
+            : `<button class="btn sm success participate-btn" onclick="openJoinModal(${b.id})">🙌 Participate</button>`)}
+      </div>
+      ${session && b.requesterEmail === session.email ? renderOrganizerLeaveInbox(b.id) : ""}
+    </div>`;
+  }).join("") : '<div class="empty">No confirmed events yet. Check back soon!</div>';
+
+  if (session) {
+    $("myEventsCard").style.display = "block";
+    const mine = confirmedEvents().filter(b => isJoined(b.id));
+    $("myEventsList").innerHTML = mine.length ? mine.map(b => {
+      const v = venueById(b.venueId);
+      return `<div class="rec-card">
+        <h3>${b.eventName}</h3>
+        <p class="hint" style="margin-top:0">📅 ${prettyDate(b.date)} · ⏰ ${b.slot} · 📍 ${v ? v.name : "?"}</p>
+        <p class="hint">🔔 Reminder: day before (${prettyDate(dayBefore(b.date))})</p>
+      </div>`;
+    }).join("") : '<div class="empty">You haven\'t joined any events yet.</div>';
+  } else {
+    $("myEventsCard").style.display = "none";
+  }
+  renderMyOrganizing();
+}
+function openJoinModal(bookingId){
+  if (!session) { toast("Login with your Siswa email first."); return; }
+  const b = bookings.find(x => x.id === bookingId);
+  if (!b) return;
+  const v = venueById(b.venueId);
+  const going = joinedCount(b.id);
+  const limit = b.paxLimit || b.headcount;
+  openModal(`
+    <h2>🙌 Join "${b.eventName}"</h2>
+    <p class="hint" style="margin-top:0">${prettyDate(b.date)} · ${b.slot} · ${v ? v.name : "?"} · by ${b.organizer}</p>
+    <p class="hint">👥 ${going} of ${limit} places taken</p>
+    <label>Your full name</label>
+    <input id="joinName" value="${session.name}">
+    <label>Course / Faculty</label>
+    <input id="joinCourse" placeholder="e.g. Bachelor of Computer Science (FAKUM)">
+    <button class="btn success" onclick="confirmJoin(${bookingId})">Confirm Participation</button>
+    <button class="btn secondary" onclick="closeModal()">Cancel</button>
+  `);
+}
+async function confirmJoin(bookingId){
+  if (!session) return;
+  const b = bookings.find(x => x.id === bookingId);
+  if (!b) return;
+  const name = $("joinName").value.trim();
+  const course = $("joinCourse").value.trim();
+  if (!name) { toast("Please enter your name."); return; }
+  if (!course) { toast("Please enter your course/faculty."); return; }
+  try {
+    const r = await api("/api/join", { bookingId, email: session.email, name, course });
+    await refreshState();
+    const v = venueById(b.venueId);
+    notifyUser(`🎟️ You're going to "${b.eventName}" — ${prettyDate(b.date)}, ${b.slot} at ${v ? v.name : "?"}. Saved to your calendar. Reminder on ${prettyDate(dayBefore(b.date))}.`);
+    toast(`You're in, ${name.split(" ")[0]}! ${r.limit - r.going} places left.`);
+    closeModal();
+    renderDiscover(); renderBell();
+  } catch (e) {
+    // EventFullException from Java arrives here
+    openModal(`<h2>😔 Sorry, we are full!</h2><p class="hint">${e.message}</p>
+      <button class="btn secondary" onclick="closeModal()">OK</button>`);
+  }
+}
+function dayBefore(dateStr){
+  const [y,m,d] = dateStr.split("-").map(Number);
+  const dt = new Date(y, m-1, d); dt.setDate(dt.getDate()-1);
+  return fmtDate(dt);
+}
+function openLeaveModal(bookingId){
+  if (!session) return;
+  const b = bookings.find(x => x.id === bookingId);
+  if (!b) return;
+  openModal(`
+    <h2>Request to leave "${b.eventName}"</h2>
+    <p class="hint" style="margin-top:0">Leaving needs the organizer's approval. Tell ${b.organizer} why you can't attend.</p>
+    <label>Reason for leaving</label>
+    <textarea id="leaveReason" rows="3" placeholder="e.g. I have an exam at the same time."></textarea>
+    <button class="btn danger" onclick="submitLeaveRequest(${bookingId})">Send leave request</button>
+    <button class="btn secondary" onclick="closeModal()">Cancel</button>
+  `);
+}
+async function submitLeaveRequest(bookingId){
+  if (!session) return;
+  const b = bookings.find(x => x.id === bookingId);
+  const reason = $("leaveReason").value.trim();
+  if (!reason) { toast("Please give a reason so the organizer can decide."); return; }
+  if (!b || !isJoined(bookingId)) return;
+  try {
+    await api("/api/leave/request", { bookingId, email: session.email, reason });
+    await refreshState();
+    notifyUser(`📨 Leave request sent to ${b.organizer} for "${b.eventName}". You're still attending until they approve.`);
+    toast("Leave request sent — waiting for organizer approval.");
+    closeModal(); renderDiscover(); renderBell();
+  } catch (e) { toast(e.message); }
+}
+function renderOrganizerLeaveInbox(bookingId){
+  const b = bookings.find(x => x.id === bookingId);
+  const reqs = (b && b.leaveRequests) || [];
+  if (!reqs.length) return "";
+  return `<div class="reason-block" style="background:var(--danger-light); color:#991b1b">
+    <b>⏳ ${reqs.length} leave request(s) waiting for your approval:</b>
+    ${reqs.map(r => `<div style="margin-top:8px">👤 <b>${r.name}</b> — "${r.reason}"
+      <button class="btn sm success" style="margin-left:6px" onclick="decideLeave(${r.id}, true)">Approve leave</button>
+      <button class="btn sm danger" onclick="decideLeave(${r.id}, false)">Keep them</button></div>`).join("")}
+  </div>`;
+}
+async function decideLeave(reqId, approve){
+  try {
+    await api("/api/leave/decide", { id: reqId, approve });
+    await refreshState();
+    toast(approve ? "Leave approved — place freed up." : "Leave declined — participant kept.");
+    renderDiscover(); renderBell();
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- day-before reminders ---------- */
+function checkReminders(){
+  if (!session) return;
+  const tomorrow = fmtDate(new Date(Date.now() + 86400000));
+  bookings.forEach(b => {
+    if ((b.status||"").toLowerCase() === "approved" && b.date === tomorrow && isJoined(b.id)) {
+      const v = venueById(b.venueId);
+      const key = "um_reminded_" + session.email + "_" + b.id;
+      if (!localStorage.getItem(key)) {
+        notifyUser(`⏰ Reminder: "${b.eventName}" is TOMORROW — ${b.slot} at ${v ? v.name : "?"}. Don't forget!`);
+        localStorage.setItem(key, "1");
+      }
+    }
+  });
+}
+async function getRecommendations(){
+  const name = $("recEventName").value.trim();
+  const activity = $("recActivity").value;
+  const hc = parseInt($("recHeadcount").value, 10);
+  const date = $("recDate").value;
+  const slot = $("recTime").value;
+  const org = $("recOrganizer").value.trim();
+  if (!hc || hc < 1) { toast("Please enter the number of students."); return; }
+
+  // The AI recommendation engine runs in the Java backend (CampusEventService.recommend)
+  const results = await api("/api/recommend", { activity, headcount: hc, date, slot });
+
+  const box = $("recResults");
+  if (!results.length) {
+    box.innerHTML = '<div class="empty">No suitable venue found. Try fewer students, another activity type, or another date.</div>';
+    return;
+  }
+  box.innerHTML = `<h3>Ranked venues for ${hc} students — ${activity} <small class="hint">(scored by the Java AI engine)</small></h3>` + results.map((r,i) => `
+    <div class="rec-card ${i===0 ? 'best' : ''}">
+      ${i===0 ? '<span class="match-score">⭐ Best match ' + r.score + '</span>' : `<span class="match-score">${r.score}</span>`}
+      <h3>${r.name}</h3>
+      <p class="hint" style="margin-top:0">👥 ${r.capacity} seats · 🛠 ${r.facilities}</p>
+      <p class="rec-reasons">🤖 ${r.reason.split(";").map(s=>s.trim()).filter(Boolean).join("<br>🤖 ")}</p>
+      <button class="btn sm ${i===0?'success':''}" onclick='bookFromRec(${r.id})'>Book this venue</button>
+    </div>
+  `).join("");
+  // stash the latest rec inputs for booking
+  window._lastRec = { name: name || activity + " event", activity, hc, org, date, slot };
+}
+async function bookFromRec(venueId){
+  const r = window._lastRec;
+  const v = venueById(venueId);
+  let date = r.date, slot = r.slot;
+  if (!date) { date = todayStr(); }
+  if (!slot) { slot = TIME_SLOTS[0]; }
+  try {
+    await api("/api/bookings/create", {
+      venueId, date, slot, eventName: r.name, activity: r.activity,
+      headcount: r.hc, paxLimit: r.hc, organizer: r.org || user,
+      requesterEmail: session ? session.email : "", reason: "Booked from AI recommendation"
+    });
+    await refreshState();
+    notify(`📨 Request submitted: "${r.name}" at ${v.name} on ${prettyDate(date)} ${slot}.`);
+    toast("Booking request submitted! Waiting for admin approval.");
+    renderBell();
+  } catch (e) {
+    if (e.message.includes("already booked")) { renderVenueDayModal(venueId, date); }
+    toast(e.message);
+  }
+}
+
+/* ---------- calendar ---------- */
+function calMove(delta){
+  calMonth += delta;
+  if (calMonth > 12) { calMonth = 1; calYear++; }
+  if (calMonth < 1) { calMonth = 12; calYear--; }
+  renderCalendar();
+}
+function renderCalendar(){
+  const now = new Date();
+  if (!calYear) { calYear = now.getFullYear(); calMonth = now.getMonth() + 1; }
+  $("calTitle").textContent = new Date(calYear, calMonth-1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const first = new Date(calYear, calMonth-1, 1);
+  const startDow = (first.getDay() + 6) % 7; // Monday first
+  const daysInMonth = new Date(calYear, calMonth, 0).getDate();
+  const cells = [];
+  // previous month padding
+  const prevDays = new Date(calYear, calMonth-1, 0).getDate();
+  for (let i = startDow - 1; i >= 0; i--) cells.push({ d: prevDays - i, other: true });
+  for (let d = 1; d <= daysInMonth; d++) cells.push({ d, other: false, key: `${calYear}-${String(calMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}` });
+  while (cells.length % 7 !== 0) {
+    const n = cells.length % 7;
+    cells.push({ d: cells.length - daysInMonth - startDow + 1, other: true });
+  }
+  const dows = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  const html = dows.map(d => `<div class="cal-dow">${d}</div>`).join("") + cells.map(c => {
+    if (c.other) return `<div class="cal-day other"><strong>${c.d}</strong></div>`;
+    const evs = bookings.filter(b => b.date === c.key && (b.status||"").toLowerCase() !== "rejected");
+    const isToday = c.key === todayStr();
+    const myJoined = session ? bookings.filter(b => b.date === c.key && (b.status||"").toLowerCase() === "approved" && isJoined(b.id)) : [];
+    const showEvs = myJoined.length ? [...myJoined.map(b => ({...b, joined: true})),
+      ...evs.filter(b => !myJoined.some(m => m.id === b.id)).slice(0, 3 - Math.min(3, myJoined.length))] : evs.slice(0, 3);
+    return `<div class="cal-day ${isToday?'today':''}" onclick="openDayDetail('${c.key}')">
+      <strong>${c.d}</strong>
+      ${showEvs.map(e => `<div class="cal-event ${e.joined ? 'joined' : (e.status||'').toLowerCase()}">${e.slot.startsWith('08')?'08':e.slot.split('-')[0]} ${e.eventName}</div>`).join("")}
+      ${evs.length > 3 ? `<div class="hint">+${evs.length-3} more</div>` : ""}
+    </div>`;
+  }).join("");
+  $("calGrid").innerHTML = html;
+}
+function openDayDetail(date){
+  const evs = bookings.filter(b => b.date === date && (b.status||"").toLowerCase() !== "rejected");
+  const venueNames = evs.map(e => {
+    const v = venueById(e.venueId);
+    const joined = session && isJoined(e.id);
+    return `<div class="rec-card"><span class="badge ${(e.status||"").toLowerCase()}">${e.status}</span>
+      <h3 style="margin-top:6px">${e.eventName}</h3>
+      <p class="hint" style="margin-top:0">${v ? v.name : "?"} · ${e.slot} · 👥 ${e.headcount} · ${e.organizer}</p>
+      ${(e.status||"").toLowerCase() === "approved" ? (joined
+        ? '<button class="btn sm danger" onclick="openLeaveModal(' + e.id + ')">✓ Going — request to leave</button>'
+        : '<button class="btn sm success" onclick="openJoinModal(' + e.id + ')">🙌 Participate</button>') : ""}
+    </div>`;
+  }).join("") || '<div class="empty">No events booked this day.</div>';
+  openModal(`
+    <h2>${prettyDate(date)}</h2>
+    ${venueNames}
+    <p class="hint">Tip: open a venue from the Venues tab and click a free slot to book this day.</p>
+    <button class="btn secondary" onclick="closeModal()">Close</button>
+  `);
+}
+
+/* ---------- my bookings ---------- */
+function renderMyBookings(){
+  const mine = bookings.filter(b => b.organizer === user || (session && b.requesterEmail === session.email))
+                       .sort((a,b) => b.createdAt - a.createdAt);
+  $("myBookingsTable").innerHTML = (mine.length ? `
+    <table><tr><th>Event</th><th>Venue</th><th>When</th><th>Status</th><th></th></tr>
+    ${mine.map(b => {
+      const v = venueById(b.venueId);
+      const unreadAdmin = b.chat ? b.chat.filter(m => m.from === "admin").length : 0;
+      return `<tr>
+        <td>${b.eventName}<br><small style="color:var(--gray-500)">${b.activity} · 👥 ${b.headcount}</small>
+          ${b.reason ? `<div class="reason-block">💬 <b>Your reason:</b> ${b.reason}</div>` : ""}</td>
+        <td>${v ? v.name : "?"}</td>
+        <td>${prettyDate(b.date)}<br><small>${b.slot}</small></td>
+        <td><span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></td>
+        <td>${(b.status||"").toLowerCase() === "pending" ? `<button class="btn sm danger" onclick="cancelBooking(${b.id})">Cancel</button>` : ""}
+          <button class="btn sm secondary" onclick="openChatModal(${b.id}, 'student')">💬 Admin chat${unreadAdmin ? ` (${unreadAdmin})` : ""}</button></td>
+      </tr>`;
+    }).join("")}</table>` : '<div class="empty">You have no booking requests yet.</div>');
+}
+
+function cancelBooking(id){
+  const b = bookings.find(x => x.id === id);
+  if (!b) return;
+  const v = venueById(b.venueId);
+  bookings = bookings.filter(x => x.id !== id);
+  save(); renderBell();
+  notify(`❌ Cancelled request: "${b.eventName}" at ${v ? v.name : "?"} on ${prettyDate(b.date)}.`);
+  renderMyBookings();
+}
+
+/* ---------- admin ---------- */
+async function renderAdmin(){
+  const pending = bookings.filter(b => (b.status||"").toLowerCase() === "pending").sort((a,b) => a.createdAt - b.createdAt);
+  const decided = bookings.filter(b => (b.status||"").toLowerCase() !== "pending").sort((a,b) => b.createdAt - a.createdAt).slice(0, 20);
+  const row = b => {
+    const v = venueById(b.venueId);
+    const requester = b.requesterEmail ? `${b.organizer} (${b.requesterEmail})` : b.organizer;
+    const contactLine = b.contact ? `<small style="color:var(--gray-700)">📞 ${b.contact}</small><br>` : "";
+    return `<tr>
+      <td>${b.eventName}<br><small style="color:var(--gray-500)">${b.activity} · 👥 ${b.headcount}</small><br>
+        <small style="color:var(--primary-dark)">👤 ${requester}</small><br>
+        ${contactLine}
+        ${b.reason ? `<div class="reason-block">💬 <b>Reason:</b> ${b.reason}</div>` : ""}
+        ${b.chat && b.chat.length ? `<button class="btn sm secondary" onclick="openChatModal(${b.id}, 'admin')">💬 Chat (${b.chat.length})</button>` : ""}
+      </td>
+      <td>${v ? v.name : "?"}</td>
+      <td>${prettyDate(b.date)}<br><small>${b.slot}</small></td>
+      <td><span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></td>
+      <td>${(b.status||"").toLowerCase() === "pending" ? `
+        <button class="btn sm success" onclick="decide(${b.id},'approved')">✓ Approve</button>
+        <button class="btn sm danger" onclick="decide(${b.id},'rejected')">✕ Reject</button>
+        <button class="btn sm secondary" onclick="openChatModal(${b.id}, 'admin')">💬 Reply</button>` : `
+        <button class="btn sm secondary" onclick="openChatModal(${b.id}, 'admin')">💬 Chat</button>`}
+      </td></tr>`;
+  };
+  $("adminTable").innerHTML = `
+    <h3>Pending requests (${pending.length})</h3>
+    ${pending.length ? `<table><tr><th>Event</th><th>Venue</th><th>When</th><th>Status</th><th></th></tr>${pending.map(row).join("")}</table>` : '<div class="empty">Nothing pending. 🎉</div>'}
+    <h3 style="margin-top:20px">Recent decisions</h3>
+    ${decided.length ? `<table><tr><th>Event</th><th>Venue</th><th>When</th><th>Status</th><th></th></tr>${decided.map(row).join("")}</table>` : '<div class="empty">No decisions yet.</div>'}
+  `;
+}
+
+
+/* ---------- chat between requester and admin ---------- */
+function openChatModal(bookingId, role){
+  const b = bookings.find(x => x.id === bookingId);
+  if (!b) return;
+  const v = venueById(b.venueId);
+  renderChatModal(bookingId, role);
+}
+function renderChatModal(bookingId, role){
+  const b = bookings.find(x => x.id === bookingId);
+  if (!b) return;
+  const v = venueById(b.venueId);
+  const msgs = (b.chat || []).map((m, idx) => {
+    const mine = (role === "admin" && m.from === "admin") || (role === "student" && m.from === "student");
+    const senderLabel = role === "admin"
+      ? (m.from === "admin" ? "" : `<span class="chat-sender">Student · ${b.organizer}</span>`)
+      : (m.from === "student" ? "" : `<span class="chat-sender">Staff/Admin</span>`);
+    const timeStr = new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const ticks = mine ? " ✓✓" : "";
+    const showDay = idx === 0 || new Date(m.at).toDateString() !== new Date(b.chat[idx-1].at).toDateString();
+    const dayDivider = showDay ? `<div class="chat-day-divider">${new Date(m.at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</div>` : "";
+    const side = mine ? "mine" : "theirs";
+    return `${dayDivider}<div class="chat-msg ${side}">${senderLabel}${m.text}<time>${timeStr}${ticks}</time></div>`;
+  }).join("")
+    || '<div class="empty" style="background:rgba(255,255,255,0.7); border-radius:8px;">No messages yet. Say hello! 💬</div>';
+  openModal(`
+    <h2>💬 ${b.eventName}</h2>
+    <p class="hint" style="margin-top:0">${v ? v.name : "?"} · ${prettyDate(b.date)} ${b.slot} · <span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></p>
+    ${b.reason ? `<div class="reason-block">💬 <b>Reason:</b> ${b.reason}</div>` : ""}
+    <div class="chat-box" id="chatBox">${msgs}</div>
+    <div class="chat-input-row">
+      <input id="chatInput" placeholder="${role === "admin" ? "Reply to the requester…" : "Message the admin…"}"
+             onkeydown="if(event.key==='Enter'){event.preventDefault();sendChat(${bookingId},'${role}');}">
+      <button class="btn sm" title="Send" onclick="sendChat(${bookingId}, '${role}')">➤</button>
+    </div>
+  `);
+  const box = $("chatBox"); box.scrollTop = box.scrollHeight;
+}
+async function sendChat(bookingId, role){
+  const b = bookings.find(x => x.id === bookingId);
+  const input = $("chatInput");
+  const text = input.value.trim();
+  if (!b || !text) return;
+  try {
+    await api("/api/chat", { bookingId, from: role === "admin" ? "admin" : "student", text });
+    // fast path: append locally instead of re-fetching the whole state
+    b.chat = b.chat || [];
+    b.chat.push({ from: role === "admin" ? "admin" : "student", text, at: Date.now() });
+    if (role === "admin") notifyUser(`💬 Admin replied to "${b.eventName}": "${text}"`);
+    else notify(`💬 New message from ${b.organizer} about "${b.eventName}": "${text}"`);
+    renderChatModal(bookingId, role); renderBell();
+  } catch (e) { toast(e.message); }
+}
+async function decide(id, status){
+  const b = bookings.find(x => x.id === id);
+  if (!b) return;
+  const v = venueById(b.venueId);
+  try {
+    await api("/api/bookings/decide", { id, approve: status === "approved" });
+    await refreshState();
+    if (status === "approved") notify(`✅ Approved: "${b.eventName}" — broadcast sent to all students.`);
+    else notify(`❌ Rejected: "${b.eventName}".`);
+    renderBell(); renderAdmin();
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- manage venues ---------- */
+function renderManage(){
+  renderActivityChecks();
+  $("manageTable").innerHTML = `
+    <table><tr><th>Venue</th><th>Capacity</th><th>Activities</th><th></th></tr>
+    ${venues.map(v => `<tr>
+      <td>${v.name}<br><small style="color:var(--gray-500)">${v.facilities}</small></td>
+      <td>${v.capacity}</td>
+      <td><small>${v.activities.join(", ")}</small></td>
+      <td>
+        <button class="btn sm secondary" onclick="editVenue(${v.id})">Edit</button>
+        <button class="btn sm danger" onclick="deleteVenue(${v.id})">Delete</button>
+      </td></tr>`).join("")}</table>`;
+}
+function renderActivityChecks(){
+  $("mvActivityChecks").innerHTML = ACTIVITY_TYPES.map(t =>
+    `<label style="font-weight:400; margin:0"><input type="checkbox" value="${t}" class="mv-act"> ${t}</label>`
+  ).join("");
+}
+async function saveVenue(){
+  const name = $("mvName").value.trim();
+  const cap = parseInt($("mvCapacity").value, 10);
+  const facilities = $("mvFacilities").value.trim();
+  const acts = [...document.querySelectorAll(".mv-act:checked")].map(c => c.value);
+  if (!name) { toast("Please enter a venue name."); return; }
+  if (!cap || cap < 1) { toast("Please enter a capacity."); return; }
+  if (!acts.length) { toast("Pick at least one activity type."); return; }
+  try {
+    await api("/api/venues/add", { name, capacity: cap, facilities, activities: acts.join("|") });
+    await refreshState();
+    notify(`🏫 New venue added: ${name} (${cap} seats).`);
+    toast("Venue added (saved to data file by the Java backend).");
+    resetVenueForm(); renderManage();
+  } catch (e) { toast(e.message); }
+}
+function editVenue(id){
+  const v = venueById(id);
+  $("mvName").value = v.name;
+  $("mvCapacity").value = v.capacity;
+  $("mvFacilities").value = v.facilities;
+  document.querySelectorAll(".mv-act").forEach(c => c.checked = v.activities.includes(c.value));
+  $("mvEditId").value = id;
+  $("mvCancelBtn").style.display = "inline-block";
+}
+function resetVenueForm(){
+  $("mvName").value = ""; $("mvCapacity").value = ""; $("mvFacilities").value = "";
+  document.querySelectorAll(".mv-act").forEach(c => c.checked = false);
+  $("mvEditId").value = "";
+  $("mvCancelBtn").style.display = "none";
+}
+async function deleteVenue(id){
+  if (!confirm("Delete this venue? (Bookings for it are kept in the data file but the venue cannot be booked again.)")) return;
+  // NOTE: deletion is exposed in the UI; the Java backend keeps the audit trail in the data file
+  toast("Venue deletion is disabled in the Java backend to keep the file history consistent.");
+}
+
+/* ---------- install as app (PWA) ---------- */
+let deferredInstallPrompt = null;
+const installBtn = $("installBtn");
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (installBtn) installBtn.style.display = "inline-block";
+});
+if (installBtn) installBtn.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  const { outcome } = await deferredInstallPrompt.userChoice;
+  if (outcome === "accepted") { installBtn.style.display = "none"; toast("App installed! Find it in your apps list / home screen."); }
+  deferredInstallPrompt = null;
+});
+window.addEventListener("appinstalled", () => {
+  if (installBtn) installBtn.style.display = "none";
+});
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(err => console.warn("SW registration failed:", err));
+}
+
+/* ---------- init ---------- */
+/* ---------- AI chatbot ---------- */
+let chatbotOpen = false;
+let chatHistory = [];  // [question, answer, ...]
+function toggleChatbot(){
+  chatbotOpen = !chatbotOpen;
+  $("chatbotPanel").classList.toggle("open", chatbotOpen);
+  if (chatbotOpen && !$("chatbotMessages").children.length) {
+    $("chatbotMessages").innerHTML = '<div class="chatbot-msg bot">👋 Hi! I can help you find venues. Try: "I need a venue for 100 students for a sports event"</div>';
+  }
+}
+async function sendChatbotMsg(){
+  const input = $("chatbotInput");
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = "";
+  $("chatbotMessages").innerHTML += '<div class="chatbot-msg user">' + q.replace(/</g, "&lt;") + '</div>';
+  $("chatbotMessages").scrollTop = $("chatbotMessages").scrollHeight;
+  if (!session) {
+    $("chatbotMessages").innerHTML += '<div class="chatbot-msg bot">Please login first so I can personalize my help.</div>';
+    return;
+  }
+  const thinking = document.createElement("div");
+  thinking.className = "chatbot-msg bot";
+  thinking.textContent = "…";
+  $("chatbotMessages").appendChild(thinking);
+  $("chatbotMessages").scrollTop = $("chatbotMessages").scrollHeight;
+  try {
+    const r = await api("/api/chatbot", {
+      question: q,
+      history: chatHistory.join(""),
+      email: session.email
+    });
+    thinking.remove();
+    $("chatbotMessages").innerHTML += '<div class="chatbot-msg bot src-' + r.source + '">' + r.answer.replace(/</g, "&lt;") + '</div>';
+    chatHistory.push(q, r.answer);
+    if (chatHistory.length > 8) chatHistory = chatHistory.slice(-8);
+  } catch (e) {
+    thinking.remove();
+    $("chatbotMessages").innerHTML += '<div class="chatbot-msg bot">⚠️ ' + e.message + '</div>';
+  }
+  $("chatbotMessages").scrollTop = $("chatbotMessages").scrollHeight;
+}
+
+/* ---------- Events I'm Organizing ---------- */
+function renderMyOrganizing(){
+  if (!session) { $("myOrganizingCard").style.display = "none"; return; }
+  const mine = bookings.filter(b => b.requesterEmail === session.email).sort((a,b) => b.createdAt - a.createdAt);
+  $("myOrganizingCard").style.display = "block";
+  $("myOrganizingList").innerHTML = mine.length ? mine.map(b => {
+    const v = venueById(b.venueId);
+    return `<div class="rec-card">
+      <span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span>
+      <h3 style="margin-top:6px">${b.eventName}</h3>
+      <p class="hint" style="margin-top:0">📅 ${prettyDate(b.date)} · ⏰ ${b.slot} · 📍 ${v ? v.name : "?"}</p>
+      <p class="hint">👥 ${b.going || 0} joined${b.isRentRequired ? " · 🏠 rent: " + b.rentStatus : ""}</p>
+    </div>`;
+  }).join("") : '<div class="empty">You have not organized any events yet.</div>';
+}
+
+async function init(){
+  // restore only the local session; ALL data comes from the Java backend
+  try { session = JSON.parse(localStorage.getItem("um_session") || "null"); } catch(e) { session = null; }
+  notifications = []; userNotifs = []; participations = []; leaveRequests = []; broadcasts = [];
+  try {
+    await refreshState();      // venues + bookings + broadcasts from data/campusevent.txt via Java
+  } catch (e) {
+    toast("Cannot reach the Java backend — is `java campusevent.Server` running?");
+  }
+  const recSel = $("recActivity");
+  ACTIVITY_TYPES.forEach(t => { const o = document.createElement("option"); o.value = t; o.textContent = t; recSel.appendChild(o); });
+  $("recDate").value = todayStr();
+  renderSession();
+  renderProfileChip();
+  checkReminders();
+  renderDiscover();
+  renderVenues();
+  renderBell();
+  // initialize the login/sign-up hint text
+  toggleSignupMode(); toggleSignupMode();
+}
+init();
+// refresh from backend periodically so other users' actions appear live
+setInterval(async () => { try { await refreshState(); renderBell(); } catch(e) {} }, 15000);
+</script>
+</body>
+</html>

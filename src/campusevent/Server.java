@@ -116,6 +116,10 @@ public class Server {
             files.save(store);
             return "{\"path\":\"" + path + "\"}";
         });
+        route(server, "/api/bookings/cancel", ex -> {
+            String b = bodyOf(ex);
+            return service.cancelBooking((int) num(field(b, "id")), field(b, "requesterEmail"));
+        });
         route(server, "/api/bookings/update", ex -> {
             String b = bodyOf(ex);
             return service.updateBooking((int) num(field(b, "id")),
