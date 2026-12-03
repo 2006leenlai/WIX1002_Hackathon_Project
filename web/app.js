@@ -327,6 +327,10 @@ function renderAuthUI(){
   $("loginEmail").placeholder = staff ? "yourname@um.edu.my" : "yourname@siswa.um.edu.my";
   $("loginEmailLabel").textContent = staff ? "Staff email" : "Student email";
   $("signupMatricLabel").textContent = staff ? "Staff number" : "Matric number";
+  const matricInput = document.querySelector("#signupMatric");
+  if (matricInput) matricInput.placeholder = staff ? "e.g. STA001" : "e.g. 26004530";
+  const contactInput = document.querySelector("#signupContact");
+  if (contactInput) contactInput.placeholder = staff ? "e.g. 03-7967 5000" : "e.g. 012-345 6789";
   $("authHint").textContent = $("authBtn").dataset.mode === "signup"
     ? (staff ? "Create a staff account with your @um.edu.my email and profile details."
              : "Create your student account with your @siswa.um.edu.my email and profile details.")
