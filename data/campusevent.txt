@@ -22,6 +22,7 @@ VENUE,15,Faculty of Creative Arts Theatre,180,stage; lighting; sound system,Conc
 BOOKING,1,2,2026-12-04,10:00-12:00,T,Workshop,6,6,A,0101111111,a@siswa.um.edu.my,x,Approved,1796311579614,,true,3,false,0.0,,false,0.0,,,,,0,0
 PARTICIPATION,a@siswa.um.edu.my,1,A,CS,1796311579733,false,,,,0
 PARTICIPATION,b@siswa.um.edu.my,1,B,IT,1796311579934,false,,,,0
+CHAT,1,admin,hi,1796313463342
 BROADCAST,NEW EVENT: "T" — 2026-12-04; 10:00-12:00 at Perdanasiswa Auditorium. Open CampusEvent to participate!,1796311579672,1
 TEAM,1,1,T-XFKY,Alpha,a@siswa.um.edu.my,A,3
 PARTICIPATION,a@siswa.um.edu.my,-1,A,CS,1796311579733,false,,,,0
