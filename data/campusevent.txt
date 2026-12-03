@@ -1,31 +1,24 @@
 ADMIN,admin@um.edu.my,System Admin,STA001,03-7967 5000
-STUDENT,ali.zakaria@siswa.um.edu.my,Ali Zakaria Bin Ahmad,26004530,019-222 3333,BSc Artificial Intelligence,
-STUDENT,26004530@siswa.um.edu.my,Lai Le En,26004530,0123533333,FSKTM,
-STUDENT,brand.new@siswa.um.edu.my,Brand New,27000001,011-5556666,Software Engineering,
-ADMIN,dr.aminah@um.edu.my,Dr. Aminah Rosli,STA001,03-79675000
-ADMIN,26004530@um.edu.my,Ali,27004530,0111111111
-VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting, dual projectors
-VENUE,2,Perdanasiswa Auditorium,500,PA system, A/V equipment
-VENUE,3,Perdanasiswa Lecture Hall,150,projector, PA system
-VENUE,4,Perdanasiswa Meeting Room,30,projector, whiteboard
-VENUE,5,Cube Room,25,whiteboard, discussion seating
-VENUE,6,Seminar Room (Faculty),40,projector, whiteboard
-VENUE,7,Dewan Senduduk,200,projector, sound system
-VENUE,8,Makerspace@UM,20,3D printers, tools
-VENUE,9,UM Arena Stadium,2000,running track, football field
-VENUE,10,UM Field,800,open field, stage setup available
-VENUE,11,Sports Complex - Futsal Court,40,indoor futsal court, floodlights
-VENUE,12,Sports Complex - Basketball Court,40,outdoor court, floodlights
-VENUE,13,UM Swimming Pool,60,olympic-size pool, changing rooms
-VENUE,14,Rumah Universiti,120,seminar space, catering available
-VENUE,15,Faculty of Creative Arts Theatre,180,stage, lighting
-BOOKING,1,1,2026-11-30,08:00-10:00,fun talk,Lecture / Seminar,150,150,FSKTM,0123533333,26004530@siswa.um.edu.my,fun,Approved,1796047926439,
-BOOKING,2,2,2026-11-30,08:00-10:00,work,Lecture / Seminar,150,150,Lai,0122222222,26004530@siswa.um.edu.my,,Approved,1796048771904,
-BOOKING,3,3,2026-11-30,10:00-12:00,work,Lecture / Seminar,150,150,Lai,0122222222,26004530@siswa.um.edu.my,,Approved,1796048802997,uploads/poster-3-1796048803558.jpg
-PARTICIPATION,26004530@siswa.um.edu.my,1,Lai Le En,FSKTM,1796049353138,false
-CHAT,3,student,hi,1796049334556
-CHAT,2,student,hi,1796049518939
-CHAT,3,admin,hi,1796049695483
-BROADCAST,NEW EVENT: "fun talk" — 2026-11-30; 08:00-10:00 at Dewan Tunku Canselor (DTC). Open CampusEvent to participate!,1796048478262,1
-BROADCAST,NEW EVENT: "work" — 2026-11-30; 08:00-10:00 at Perdanasiswa Auditorium. Open CampusEvent to participate!,1796049688751,2
-BROADCAST,NEW EVENT: "work" — 2026-11-30; 10:00-12:00 at Perdanasiswa Lecture Hall. Open CampusEvent to participate!,1796049690267,3
+ADMIN,staff1@um.edu.my,Staff,S1,03-1111111
+STUDENT,stu1@siswa.um.edu.my,Stu One,260001,010-1111111,CS,
+STUDENT,stu3@siswa.um.edu.my,Stu Three,260003,010-3333333,SE,
+VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting, dual projectors, LED wall,Concert / Performance|Ceremony|Lecture / Seminar|Exam,,false,0.0,
+VENUE,2,Perdanasiswa Auditorium,500,PA system, A/V equipment, projector,Concert / Performance|Ceremony|Lecture / Seminar,,false,0.0,
+VENUE,3,Perdanasiswa Lecture Hall,150,projector, PA system, AC,Lecture / Seminar|Exam|Workshop,,false,0.0,
+VENUE,4,Perdanasiswa Meeting Room,30,projector, whiteboard, AC,Club Meeting|Study Group|Lecture / Seminar,,false,0.0,
+VENUE,5,Cube Room,25,whiteboard, discussion seating,Study Group|Club Meeting|Lecture / Seminar,,false,0.0,
+VENUE,6,Seminar Room (Faculty),40,projector, whiteboard, AC,Lecture / Seminar|Workshop|Study Group|Club Meeting,,false,0.0,
+VENUE,7,Dewan Senduduk,200,projector, sound system, AC,Lecture / Seminar|Exam|Ceremony|Workshop,,false,0.0,
+VENUE,8,Makerspace@UM,20,3D printers, tools, workbenches,Workshop|Study Group|Club Meeting,,false,0.0,
+VENUE,9,UM Arena Stadium,2000,running track, football field, floodlights,Sports|Ceremony,,false,0.0,
+VENUE,10,UM Field,800,open field, stage setup available,Sports|Concert / Performance|Ceremony,,false,0.0,
+VENUE,11,Sports Complex - Futsal Court,40,indoor futsal court, floodlights,Sports,,false,0.0,
+VENUE,12,Sports Complex - Basketball Court,40,outdoor court, floodlights,Sports,,false,0.0,
+VENUE,13,UM Swimming Pool,60,olympic-size pool, changing rooms,Sports,,false,0.0,
+VENUE,14,Rumah Universiti,120,seminar space, catering available,Ceremony|Club Meeting|Lecture / Seminar|Workshop,,false,0.0,
+VENUE,15,Faculty of Creative Arts Theatre,180,stage, lighting, sound system,Concert / Performance|Ceremony|Lecture / Seminar,,false,0.0,
+BOOKING,1,2,2026-12-04,10:00-12:00,Merge Test,Workshop,6,6,Stu One,010-1111111,stu1@siswa.um.edu.my,t,Approved,1796311078044,,true,3,true,5.0,ABC,false,0.0,,,,,0,0
+PARTICIPATION,stu1@siswa.um.edu.my,1,Stu One,CS,1796311078220,false,,,,0
+PARTICIPATION,stu2@siswa.um.edu.my,1,Stu Two,IT,1796311078884,false,paid,R1,,0
+PARTICIPATION,stu3@siswa.um.edu.my,1,Stu Three,SE,1796311095101,false,,,,0
+BROADCAST,NEW EVENT: "Merge Test" — 2026-12-04; 10:00-12:00 at Perdanasiswa Auditorium. Open CampusEvent to participate!,1796311078155,1

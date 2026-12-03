@@ -84,22 +84,51 @@ public class FileManager {
                             store.addUser(ad);
                             break;
                         case "VENUE": {
+                            // VENUE,id,name,capacity,facilities,acts[,slots,rentRequired,rentFee,rentInfo]
                             String[] acts = f[5].split("\\|");
-                            store.addVenue(new Venue(Integer.parseInt(f[1]), f[2],
-                                    Integer.parseInt(f[3]), f[4], acts, acts.length));
+                            Venue vn = new Venue(Integer.parseInt(f[1]), f[2],
+                                    Integer.parseInt(f[3]), f[4], acts, acts.length);
+                            if (f.length > 6 && !f[6].isEmpty()) vn.setSlots(f[6].split("\\|"));
+                            if (f.length > 9) vn.setRent(Boolean.parseBoolean(f[7]),
+                                    Double.parseDouble(f[8]), f[9]);
+                            store.addVenue(vn);
                             break;
                         }
                         case "BOOKING":
-                            // format: BOOKING,id,venueId,date,slot,eventName,activity,headcount,paxLimit,organizer,contact,requesterEmail,reason,status,createdAt[,poster]
+                            // ... ,poster,teamEvent,teamSize[,paymentRequired,fee,paymentInfo,rentRequired,rentFee,rentInfo,rentStatus,rentNote,rentReceipt,rentRejectedAt,rentAttempts]
                             Booking nb = new Booking(Integer.parseInt(f[1]), Integer.parseInt(f[2]),
                                     f[3], f[4], f[5], f[6], Integer.parseInt(f[7]), Integer.parseInt(f[8]),
                                     f[9], f[10], f[11], f[12], f[13], Long.parseLong(f[14]));
                             if (f.length > 15 && !f[15].isEmpty()) nb.setPoster(f[15]);
+                            if (f.length > 17) { nb.setTeamEvent(Boolean.parseBoolean(f[16])); nb.setTeamSize(Integer.parseInt(f[17])); }
+                            if (f.length > 28) {
+                                nb.setPaymentRequired(Boolean.parseBoolean(f[18]));
+                                nb.setFee(Double.parseDouble(f[19]));
+                                nb.setPaymentInfo(f[20]);
+                                nb.setRentRequired(Boolean.parseBoolean(f[21]));
+                                nb.setRentFee(Double.parseDouble(f[22]));
+                                nb.setRentInfo(f[23]);
+                                nb.setRentStatus(f[24]);
+                                nb.setRentNote(f[25]);
+                                nb.setRentReceipt(f[26]);
+                                nb.setRentRejectedAt(Long.parseLong(f[27]));
+                                nb.setRentAttempts(Integer.parseInt(f[28]));
+                            }
                             store.addBooking(nb);
                             break;
+                        case "TEAM":
+                            store.addTeam(new Team(Integer.parseInt(f[1]), Integer.parseInt(f[2]),
+                                    f[3], f[4], f[5], f[6], Integer.parseInt(f[7])));
+                            break;
                         case "PARTICIPATION":
-                            store.addParticipation(new Participation(f[1], Integer.parseInt(f[2]),
-                                    f[3], f[4], Long.parseLong(f[5]), Boolean.parseBoolean(f[6])));
+                            // ,reminded[,paymentStatus,paymentNote,receipt,paymentRejectedAt]
+                            Participation pp = new Participation(f[1], Integer.parseInt(f[2]),
+                                    f[3], f[4], Long.parseLong(f[5]), Boolean.parseBoolean(f[6]));
+                            if (f.length > 7) pp.setPaymentStatus(f[7]);
+                            if (f.length > 8) pp.setPaymentNote(f[8]);
+                            if (f.length > 9) pp.setReceipt(f[9]);
+                            if (f.length > 10) pp.setPaymentRejectedAt(Long.parseLong(f[10]));
+                            store.addParticipation(pp);
                             break;
                         case "LEAVEREQ":
                             store.addLeaveRequest(new LeaveRequest(Integer.parseInt(f[1]), Integer.parseInt(f[2]),

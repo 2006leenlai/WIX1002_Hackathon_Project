@@ -42,6 +42,8 @@ public class Server {
 
         // ---- API (all logic in Java) ----
         route(server, "/api/state", ex -> {
+            // enforce the 24h payment re-submission deadline (frees expired seats)
+            service.sweepRejectedPayments();
             // viewer identity decides which private chats are visible (requester or staff)
             String q = ex.getRequestURI().getQuery();
             String email = queryParam(q, "email");
@@ -57,6 +59,73 @@ public class Server {
             String b = bodyOf(ex);
             return service.signup(field(b, "email"), field(b, "name"), field(b, "course"),
                     field(b, "matricNo"), field(b, "contact"));
+        });
+        route(server, "/api/team/set", ex -> {
+            String b = bodyOf(ex);
+            return service.setTeamEvent((int) num(field(b, "bookingId")),
+                    (int) num(field(b, "teamSize")), field(b, "email"));
+        });
+        route(server, "/api/team/create", ex -> {
+            String b = bodyOf(ex);
+            return service.createTeam((int) num(field(b, "bookingId")),
+                    field(b, "email"), field(b, "name"), field(b, "course"), field(b, "teamName"));
+        });
+        route(server, "/api/team/join", ex -> {
+            String b = bodyOf(ex);
+            return service.joinTeam((int) num(field(b, "bookingId")),
+                    field(b, "email"), field(b, "name"), field(b, "course"), field(b, "code"));
+        });
+        route(server, "/api/payment/mark", ex -> {
+            String b = bodyOf(ex);
+            return service.paymentMark((int) num(field(b, "bookingId")),
+                    field(b, "email"), field(b, "action"), field(b, "note"));
+        });
+        route(server, "/api/payment/confirm", ex -> {
+            String b = bodyOf(ex);
+            return service.paymentConfirm((int) num(field(b, "bookingId")),
+                    field(b, "organizerEmail"), field(b, "participantEmail"), bool(field(b, "confirm")));
+        });
+        route(server, "/api/rent/mark", ex -> {
+            String b = bodyOf(ex);
+            return service.rentMark((int) num(field(b, "bookingId")),
+                    field(b, "email"), field(b, "action"), field(b, "note"));
+        });
+        route(server, "/api/rent/confirm", ex -> {
+            String b = bodyOf(ex);
+            return service.rentConfirm((int) num(field(b, "bookingId")), bool(field(b, "confirm")));
+        });
+        route(server, "/api/upload-image", ex -> {
+            String b = bodyOf(ex);
+            String path = service.uploadImage((int) num(field(b, "bookingId")),
+                    field(b, "data"), field(b, "kind"));
+            store.findBooking((int) num(field(b, "bookingId")));
+            // attach receipts to participants or rent to booking depending on kind
+            if (field(b, "kind").equals("receipt")) {
+                Participation target = null;
+                for (int i = 0; i < store.getParticipationCount(); i++) {
+                    Participation pp = store.getParticipations()[i];
+                    if (pp.getBookingId() == (int) num(field(b, "bookingId"))
+                            && pp.getEmail().equalsIgnoreCase(field(b, "email"))) target = pp;
+                }
+                if (target != null) target.setReceipt(path);
+            } else if (field(b, "kind").equals("rent")) {
+                store.findBooking((int) num(field(b, "bookingId"))).setRentReceipt(path);
+            } else {
+                store.findBooking((int) num(field(b, "bookingId"))).setPoster(path);
+            }
+            files.save(store);
+            return "{\"path\":\"" + path + "\"}";
+        });
+        route(server, "/api/bookings/update", ex -> {
+            String b = bodyOf(ex);
+            return service.updateBooking((int) num(field(b, "id")),
+                    field(b, "eventName"), field(b, "activity"), (int) num(field(b, "paxLimit")),
+                    field(b, "organizer"), field(b, "contact"), field(b, "reason"),
+                    field(b, "requesterEmail"));
+        });
+        route(server, "/api/chatbot", ex -> {
+            String b = bodyOf(ex);
+            return service.chatbot(field(b, "question"), field(b, "history"), field(b, "email"));
         });
         route(server, "/api/profile/me", ex -> {
             String b = bodyOf(ex);
@@ -80,7 +149,12 @@ public class Server {
                     field(b, "organizer"),
                     field(b, "contact"),
                     field(b, "requesterEmail"),
-                    field(b, "reason"));
+                    field(b, "reason"),
+                    truthy(field(b, "teamEvent")),
+                    (int) num(field(b, "teamSize")),
+                    truthy(field(b, "paymentRequired")),
+                    num(field(b, "fee")),
+                    field(b, "paymentInfo"));
         });
         route(server, "/api/bookings/decide", ex -> {
             String b = bodyOf(ex);
@@ -234,6 +308,7 @@ public class Server {
     }
 
     static boolean bool(String s) { return "true".equalsIgnoreCase(s); }
+    static boolean truthy(String s) { return s != null && s.toLowerCase().matches("true|1|yes"); }
 
     static String urlDecode(String s) {
         try { return java.net.URLDecoder.decode(s, StandardCharsets.UTF_8); }

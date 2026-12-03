@@ -26,6 +26,12 @@ public class DataStore {
     private Broadcast[] broadcasts = new Broadcast[MAX];
     private int broadcastCount = 0;
 
+    private Team[] teams = new Team[MAX];
+    private int teamCount = 0;
+
+    private Participation[] teamMembers = new Participation[MAX]; // participation of team members
+    private int teamMemberCount = 0;
+
     private User[] users = new User[MAX];
     private int userCount = 0;
 
@@ -38,6 +44,8 @@ public class DataStore {
     public void addChat(ChatMessage c) { chats[chatCount++] = c; }
     public void addBroadcast(Broadcast b) { broadcasts[broadcastCount++] = b; }
     public void addUser(User u)     { users[userCount++] = u; }
+    public void addTeam(Team t)     { teams[teamCount++] = t; }
+    public void addTeamMember(Participation p) { teamMembers[teamMemberCount++] = p; }
 
     /**
      * Removes an element from an object array by shifting left and
@@ -63,6 +71,11 @@ public class DataStore {
     }
 
     // ------- getters exposing the raw arrays and counters -------
+
+    public Team[] getTeams() { return teams; }
+    public int getTeamCount() { return teamCount; }
+    public Participation[] getTeamMembers() { return teamMembers; }
+    public int getTeamMemberCount() { return teamMemberCount; }
 
     public Venue[] getVenues() { return venues; }
     public int getVenueCount() { return venueCount; }
@@ -110,6 +123,36 @@ public class DataStore {
         return false;
     }
 
+    public Team findTeam(int id) throws NotFoundException {
+        for (int i = 0; i < teamCount; i++) {
+            if (teams[i].getId() == id) return teams[i];
+        }
+        throw new NotFoundException("Team", String.valueOf(id));
+    }
+
+    public Team findTeamByCode(String code, int bookingId) {
+        for (int i = 0; i < teamCount; i++) {
+            if (teams[i].getCode().equalsIgnoreCase(code) && teams[i].getBookingId() == bookingId) return teams[i];
+        }
+        return null;
+    }
+
+    public int countTeamMembers(int teamId) {
+        int n = 0;
+        for (int i = 0; i < teamMemberCount; i++) {
+            if (teamMembers[i].getBookingId() == -teamId) n++; // team members stored with negative bookingId trick
+        }
+        return n;
+    }
+
+    public boolean isTeamMember(String email, int teamId) {
+        for (int i = 0; i < teamMemberCount; i++) {
+            if (teamMembers[i].getEmail().equals(email) && teamMembers[i].getBookingId() == -teamId) return true;
+        }
+        return false;
+    }
+
+    public int nextTeamId() { int m = 0; for (int i = 0; i < teamCount; i++) m = Math.max(m, teams[i].getId()); return m + 1; }
     public int nextVenueId()   { return venueCount == 0 ? 1 : venues[venueCount - 1].getId() + 1; }
     public int nextBookingId() { int m = 0; for (int i = 0; i < bookingCount; i++) m = Math.max(m, bookings[i].getId()); return m + 1; }
     public int nextLeaveId()   { int m = 0; for (int i = 0; i < leaveRequestCount; i++) m = Math.max(m, leaveRequests[i].getId()); return m + 1; }

@@ -23,6 +23,23 @@ public class Booking {
     private String status;
     private long createdAt;
     private String poster;     // path to the uploaded event picture (e.g. uploads/poster-1-...png), may be null
+    private boolean teamEvent = false;   // true when participants join as teams
+    private int teamSize = 0;            // max members per team
+
+    // event participation fee (optional, set by organizer at booking time)
+    private boolean paymentRequired = false;
+    private double fee = 0;
+    private String paymentInfo = "";
+
+    // venue rental payment (optional, set by admin on the venue)
+    private boolean rentRequired = false;
+    private double rentFee = 0;
+    private String rentInfo = "";
+    private String rentStatus = "";      // "" | pending | submitted | paid | rejected
+    private String rentNote = "";        // receipt reference number
+    private String rentReceipt = "";     // uploads/ path to the receipt image
+    private long rentRejectedAt = 0;     // when a receipt was rejected (24h rule)
+    private int rentAttempts = 0;        // max 2 submissions (original + 1 retry)
 
     public Booking(int id, int venueId, String date, String slot, String eventName,
                    String activity, int headcount, int paxLimit, String organizer,
@@ -60,8 +77,46 @@ public class Booking {
     public long getCreatedAt() { return createdAt; }
     public String getPoster() { return poster == null ? "" : poster; }
     public void setPoster(String poster) { this.poster = poster; }
+    public boolean isTeamEvent() { return teamEvent; }
+    public void setTeamEvent(boolean t) { this.teamEvent = t; }
+    public int getTeamSize() { return teamSize; }
+    public void setTeamSize(int s) { this.teamSize = s; }
+    public boolean isPaymentRequired() { return paymentRequired; }
+    public void setPaymentRequired(boolean p) { this.paymentRequired = p; }
+    public double getFee() { return fee; }
+    public void setFee(double f) { this.fee = f; }
+    public String getPaymentInfo() { return paymentInfo; }
+    public void setPaymentInfo(String i) { this.paymentInfo = i; }
+    public boolean isRentRequired() { return rentRequired; }
+    public void setRentRequired(boolean r) { this.rentRequired = r; }
+    public double getRentFee() { return rentFee; }
+    public void setRentFee(double f) { this.rentFee = f; }
+    public String getRentInfo() { return rentInfo; }
+    public void setRentInfo(String i) { this.rentInfo = i; }
+    public String getRentStatus() { return rentStatus; }
+    public void setRentStatus(String s) { this.rentStatus = s; }
+    public String getRentNote() { return rentNote; }
+    public void setRentNote(String n) { this.rentNote = n; }
+    public String getRentReceipt() { return rentReceipt; }
+    public void setRentReceipt(String r) { this.rentReceipt = r; }
+    public long getRentRejectedAt() { return rentRejectedAt; }
+    public void setRentRejectedAt(long t) { this.rentRejectedAt = t; }
+    public int getRentAttempts() { return rentAttempts; }
+    public void setRentAttempts(int a) { this.rentAttempts = a; }
 
     public void setStatus(String status) { this.status = status; }
+
+    /** Used by edit booking: update the editable details. */
+    public void setEventDetails(String eventName, String activity, int paxLimit,
+                                String organizer, String contact, String reason) {
+        this.eventName = eventName;
+        this.activity = activity;
+        this.headcount = paxLimit;
+        this.paxLimit = paxLimit;
+        this.organizer = organizer;
+        this.contact = contact;
+        this.reason = reason;
+    }
 
     public boolean clashesWith(Booking other) {
         return other.venueId == this.venueId
@@ -74,6 +129,11 @@ public class Booking {
         return "BOOKING," + id + "," + venueId + "," + date + "," + slot + ","
              + eventName + "," + activity + "," + headcount + "," + paxLimit + ","
              + organizer + "," + contact + "," + requesterEmail + "," + reason.replace(",", ";") + ","
-             + status + "," + createdAt + "," + (poster == null ? "" : poster);
+             + status + "," + createdAt + "," + (poster == null ? "" : poster)
+             + "," + teamEvent + "," + teamSize
+             + "," + paymentRequired + "," + fee + "," + paymentInfo.replace(",", ";")
+             + "," + rentRequired + "," + rentFee + "," + rentInfo.replace(",", ";")
+             + "," + rentStatus + "," + rentNote.replace(",", ";") + "," + rentReceipt.replace(",", ";")
+             + "," + rentRejectedAt + "," + rentAttempts;
     }
 }

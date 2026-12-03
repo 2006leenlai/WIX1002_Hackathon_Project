@@ -10,6 +10,10 @@ public class Participation {
     private String course;
     private long joinedAt;
     private boolean reminded;
+    private String paymentStatus = "";   // "" | pending | submitted | paid | rejected
+    private String paymentNote = "";     // receipt reference number
+    private String receipt = "";         // uploads/ path
+    private long paymentRejectedAt = 0;
 
     public Participation(String email, int bookingId, String name, String course, long joinedAt, boolean reminded) {
         this.email = email;
@@ -27,9 +31,18 @@ public class Participation {
     public long getJoinedAt() { return joinedAt; }
     public boolean isReminded() { return reminded; }
     public void setReminded(boolean reminded) { this.reminded = reminded; }
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String s) { this.paymentStatus = s; }
+    public String getPaymentNote() { return paymentNote; }
+    public void setPaymentNote(String n) { this.paymentNote = n; }
+    public String getReceipt() { return receipt; }
+    public void setReceipt(String r) { this.receipt = r; }
+    public long getPaymentRejectedAt() { return paymentRejectedAt; }
+    public void setPaymentRejectedAt(long t) { this.paymentRejectedAt = t; }
 
-    /** File format: PARTICIPATION,email,bookingId,name,course,joinedAt,reminded */
+    /** File format: PARTICIPATION,email,bookingId,name,course,joinedAt,reminded,paymentStatus,paymentNote,receipt,paymentRejectedAt */
     public String toFileString() {
-        return "PARTICIPATION," + email + "," + bookingId + "," + name + "," + course.replace(",", ";") + "," + joinedAt + "," + reminded;
+        return "PARTICIPATION," + email + "," + bookingId + "," + name + "," + course.replace(",", ";") + "," + joinedAt + "," + reminded
+             + "," + paymentStatus + "," + paymentNote.replace(",", ";") + "," + receipt.replace(",", ";") + "," + paymentRejectedAt;
     }
 }
