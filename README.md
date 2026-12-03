@@ -10,11 +10,11 @@ Venue booking + event participation platform for Universiti Malaya.
 
 1. Compile:
    ```
-   javac -d out src/campusevent/*.java
+   javac -d out src/campusevent/CampusEvent.java
    ```
 2. Run (from the `fop-project` folder so it finds `web/` and `data/`):
    ```
-   java -cp out campusevent.Server 8080
+   java -cp out campusevent.CampusEvent 8080
    ```
 3. Open `http://localhost:8080` in any browser.
 
@@ -27,7 +27,7 @@ Login: any `...@siswa.um.edu.my` email. Admin: `admin@um.edu.my`.
 
 | # | Requirement | Where |
 |---|---|---|
-| 1 | Java backend | `src/campusevent/*.java` (11 classes) |
+| 1 | Java backend | `src/campusevent/CampusEvent.java` (single file, all classes inside as static inner classes) |
 | 2 | GUI frontend connected to backend | `web/index.html` calls `/api/...` endpoints |
 | 3 | Plain arrays + counters, no Collections | `DataStore.java` (Venue[], Booking[], ... with int counters) |
 | 4 | Inheritance & polymorphism | `User` (abstract) → `Student`, `Admin`; overridden `describeRole()`, `toFileString()`, `typeCode()` |
