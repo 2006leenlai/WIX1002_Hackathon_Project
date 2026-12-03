@@ -61,8 +61,8 @@ public class Venue {
     /** File format: VENUE,id,name,capacity,facilities,act1|act2|act3 */
     public String toFileString() {
         StringBuilder sb = new StringBuilder();
-        sb.append("VENUE,").append(id).append(",").append(name).append(",").append(capacity)
-          .append(",").append(facilities).append(",");
+        sb.append("VENUE,").append(id).append(",").append(name.replace(",", ";")).append(",").append(capacity)
+          .append(",").append(facilities.replace(",", ";")).append(",");
         for (int i = 0; i < activityCount; i++) {
             sb.append(activities[i]);
             if (i < activityCount - 1) sb.append("|");

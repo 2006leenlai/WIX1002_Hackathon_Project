@@ -55,6 +55,16 @@ public class FileManager {
                 w.write(store.getBroadcasts()[i].toFileString());
                 w.newLine();
             }
+            // teams
+            for (int i = 0; i < store.getTeamCount(); i++) {
+                w.write(store.getTeams()[i].toFileString());
+                w.newLine();
+            }
+            // team members (stored as Participation with negative bookingId = -teamId)
+            for (int i = 0; i < store.getTeamMemberCount(); i++) {
+                w.write(store.getTeamMembers()[i].toFileString());
+                w.newLine();
+            }
         } finally {
             w.close();
         }
@@ -122,13 +132,15 @@ public class FileManager {
                             break;
                         case "PARTICIPATION":
                             // ,reminded[,paymentStatus,paymentNote,receipt,paymentRejectedAt]
+                            // negative bookingId = team member (teamId = -bookingId)
                             Participation pp = new Participation(f[1], Integer.parseInt(f[2]),
                                     f[3], f[4], Long.parseLong(f[5]), Boolean.parseBoolean(f[6]));
                             if (f.length > 7) pp.setPaymentStatus(f[7]);
                             if (f.length > 8) pp.setPaymentNote(f[8]);
                             if (f.length > 9) pp.setReceipt(f[9]);
                             if (f.length > 10) pp.setPaymentRejectedAt(Long.parseLong(f[10]));
-                            store.addParticipation(pp);
+                            if (pp.getBookingId() < 0) store.addTeamMember(pp);
+                            else store.addParticipation(pp);
                             break;
                         case "LEAVEREQ":
                             store.addLeaveRequest(new LeaveRequest(Integer.parseInt(f[1]), Integer.parseInt(f[2]),
