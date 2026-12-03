@@ -439,6 +439,8 @@ function renderSession(){
     // make sure no page content shows behind the login card
     document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
     $("page-discover").classList.add("active");
+    // initialize the Login / Sign up toggle hint on the login card
+    toggleSignupMode(); toggleSignupMode();
     // logged out: NO chatbot at all (and wipe the panel so nothing lingers
     // on screen for the next person at a shared computer)
     updateChatbotVisibility();
@@ -1067,6 +1069,35 @@ function recommendChatbot(activity, hc){
   ).join("\n");
   out += "\n\nOpen the Venues tab and click the venue to book a time slot. Want more details on any of these? Just ask!";
   return out;
+}
+
+/* ---------- Events I'm Organizing ---------- */
+function renderMyOrganizing(){
+  if (!session) { $("myOrganizingCard").style.display = "none"; return; }
+  const organized = bookings.filter(b =>
+      b.requesterEmail === session.email &&
+      (b.status||"").toLowerCase() !== "rejected"
+    ).sort((a,b) => (a.date + a.slot).localeCompare(b.date + b.slot));
+  $("myOrganizingCard").style.display = "block";
+  $("myOrganizingList").innerHTML = organized.length ? organized.map(b => {
+    const v = venueById(b.venueId);
+    const going = joinedCount(b.id);
+    const limit = b.paxLimit || b.headcount;
+    let paymentLine = "";
+    if (b.paymentRequired) {
+      const parts = b.participants || [];
+      const paidCount = parts.filter(p => (p.paymentStatus || "") === "paid").length;
+      const submittedCount = parts.filter(p => (p.paymentStatus || "") === "submitted").length;
+      paymentLine = `<p class="hint" style="color:var(--warning); margin-top:6px">RM ${(b.fee||0).toFixed(2)} | ${paidCount} paid${submittedCount ? " | " + submittedCount + " waiting" : ""}</p>
+        <button class="btn sm secondary" style="margin-top:6px" onclick="openPaymentTracker(${b.id})">Track payments</button>`;
+    }
+    return `<div class="rec-card">
+      <h3>${b.eventName}${b.paymentRequired ? ' <span class="badge" style="background:var(--warning-light); color:var(--warning)">RM ' + (b.fee||0).toFixed(2) + '</span>' : ""}</h3>
+      <p class="hint" style="margin-top:0">${prettyDate(b.date)} | ${b.slot} | ${v ? v.name : "?"}</p>
+      <p class="hint">${going} of ${limit} places taken | <span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></p>
+      ${paymentLine}
+    </div>`;
+  }).join("") : '<div class="empty">You have not organized any events yet. Book a venue from the Venues tab!</div>';
 }
 
 /* ---------- calendar ---------- */

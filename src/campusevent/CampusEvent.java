@@ -2004,14 +2004,15 @@ public static class CampusEventService {
                   .append(",\"code\":").append(Json.str(t.getCode()))
                   .append(",\"captain\":").append(Json.str(t.getCaptainName()))
                   .append(",\"max\":").append(t.getMaxSize())
-                  .append(",\"members\":").append(members)
-                  .append(",\"roster\":[");
+                  .append(",\"membersCount\":").append(members)
+                  .append(",\"members\":[");
             boolean fm = true;
             for (int j = 0; j < store.getTeamMemberCount(); j++) {
                 Participation tm = store.getTeamMembers()[j];
                 if (tm.getBookingId() != -t.getId()) continue;
                 if (!fm) teamSb.append(",");
-                teamSb.append("{\"name\":").append(Json.str(tm.getName()))
+                teamSb.append("{\"email\":").append(Json.str(tm.getEmail()))
+                      .append(",\"name\":").append(Json.str(tm.getName()))
                       .append(",\"course\":").append(Json.str(tm.getCourse())).append("}");
                 fm = false;
             }
