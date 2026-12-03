@@ -1,0 +1,2453 @@
+/*
+ * ====================================================================
+ *  CampusEvent - Universiti Malaya Venue Booking & Event Platform
+ *  FOP Project - ALL Java code in ONE file, sections separated by //====
+ *
+ *  Compile:  javac -d out CampusEvent.java
+ *  Run:      java -cp out campusevent.CampusEvent 8080
+ *  Web UI:   open http://localhost:8080  (backend serves web/index.html)
+ *  Data:     data/campusevent.txt
+ * ====================================================================
+ */
+package campusevent;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+
+
+public class CampusEvent {
+
+    // #### MAIN ENTRY POINT ####
+    public static void main(String[] args) throws Exception {
+        Server.main(args);   // delegates to the HTTP SERVER section below
+    }
+
+    // The old Server.java main() is inlined by the merge script below.
+
+
+
+
+    // ====================================================
+    // CUSTOM EXCEPTIONS
+    // ====================================================
+
+    // CampusEventException
+
+    /**
+ * Parent of all custom exceptions in the system.
+ * Thrown when a business rule of CampusEvent is violated.
+ */
+public static class CampusEventException extends Exception {
+    public CampusEventException(String message) {
+        super(message);
+    }
+}
+
+
+    // ----------------------------------------------------
+
+    // EventFullException
+
+    /** Thrown when the participant limit of an event is already full. */
+public static class EventFullException extends CampusEventException {
+    public EventFullException(String eventName, int limit) {
+        super("Sorry, we are full! \"" + eventName + "\" has reached its limit of " + limit + " participants.");
+    }
+}
+
+
+    // ----------------------------------------------------
+
+    // SlotTakenException
+
+    /** Thrown when a booking clashes with an approved booking on the same venue, date and slot. */
+public static class SlotTakenException extends CampusEventException {
+    public SlotTakenException(String venueName, String date, String slot) {
+        super("The slot " + slot + " on " + date + " at " + venueName + " is already booked.");
+    }
+}
+
+
+    // ----------------------------------------------------
+
+    // InvalidInputException
+
+    /** Thrown when input fails validation (empty names, negative numbers, bad emails). */
+public static class InvalidInputException extends CampusEventException {
+    public InvalidInputException(String message) {
+        super(message);
+    }
+}
+
+
+    // ----------------------------------------------------
+
+    // InvalidTeamCodeException
+
+    /** Thrown when a wrong team code is entered, or a user tries to join a team twice. */
+public static class InvalidTeamCodeException extends CampusEventException {
+    public InvalidTeamCodeException(String message) {
+        super(message);
+    }
+}
+
+
+    // ----------------------------------------------------
+
+    // NotFoundException
+
+    /** Thrown when a record (venue, booking, user...) cannot be found by id or key. */
+public static class NotFoundException extends CampusEventException {
+    public NotFoundException(String what, String key) {
+        super(what + " not found: " + key);
+    }
+}
+
+
+    // ----------------------------------------------------
+
+    // NotParticipatingException
+
+    /** Thrown when a student who is not attending an event tries to leave it. */
+public static class NotParticipatingException extends CampusEventException {
+    public NotParticipatingException(String email, String eventName) {
+        super(email + " is not participating in \"" + eventName + "\", so they cannot leave it.");
+    }
+}
+
+
+    // ----------------------------------------------------
+
+    // RentUnpaidException
+
+    /** Thrown when a booking at a rent-charging venue is approved before the rent is paid. */
+public static class RentUnpaidException extends CampusEventException {
+    public RentUnpaidException(String eventName, double fee) {
+        super("RentUnpaidException: the venue fee (RM " + fee + ") for \"" + eventName
+            + "\" has not been paid yet. Wait for the renter's payment before approving.");
+    }
+}
+
+
+    // ====================================================
+    // JSON HELPER (no external libraries)
+    // ====================================================
+
+    // ----------------------------------------------------
+
+    // TeamFullException
+
+    /** Thrown when someone tries to join a team that is already full. */
+    public static class TeamFullException extends CampusEventException {
+        public TeamFullException(String teamName, int maxSize) {
+            super("Team \"" + teamName + "\" is full (" + maxSize + "/" + maxSize + "). Join another team or create one!");
+        }
+    }
+
+    // Json
+
+    /**
+ * Small hand-written JSON string builder (no external libraries allowed in FOP).
+ * Escapes quotes, backslashes, newlines and control characters.
+ */
+public static class Json {
+    public static String esc(String s) {
+        if (s == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '"':  sb.append("\\\""); break;
+                case '\\': sb.append("\\\\"); break;
+                case '\n': sb.append("\\n");  break;
+                case '\r': sb.append("\\r");  break;
+                case '\t': sb.append("\\t");  break;
+                default:
+                    if (c < 0x20) sb.append(' ');
+                    else sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    public static String str(String s) { return "\"" + esc(s) + "\""; }
+    public static String num(long n)   { return String.valueOf(n); }
+    public static String bool(boolean b) { return b ? "true" : "false"; }
+}
+
+
+    // ====================================================
+    // USER HIERARCHY (inheritance + polymorphism)
+    // ====================================================
+
+    // User
+
+    /**
+ * Abstract parent of every user of the system.
+ * Demonstrates inheritance: Student and Admin both are Users
+ * and override describeRole() (polymorphism).
+ */
+public abstract static class User {
+    protected String email;
+    protected String name;
+    protected String matricNo;    // matric number (all users fill this)
+    protected String contact;     // contact number (all users fill this)
+
+    public User(String email, String name, String matricNo, String contact) {
+        this.email = email;
+        this.name = name;
+        this.matricNo = matricNo;
+        this.contact = contact;
+    }
+
+    public String getEmail() { return email; }
+    public String getName()  { return name; }
+    public String getMatricNo() { return matricNo; }
+    public String getContact() { return contact; }
+    public void setName(String n) { this.name = n; }
+    public void setMatricNo(String m) { this.matricNo = m; }
+    public void setContact(String c) { this.contact = c; }
+
+    /** Each subclass describes itself differently (polymorphism). */
+    public abstract String describeRole();
+
+    /** File format: TYPE,email,name,matricNo,contact */
+    public String toFileString() {
+        return typeCode() + "," + email + "," + name + "," + matricNo + "," + contact;
+    }
+
+    /** File type code, e.g. "STUDENT" or "ADMIN". */
+    public abstract String typeCode();
+}
+
+
+    // ----------------------------------------------------
+
+    // Student
+
+    /** A UM student who logs in with a @siswa.um.edu.my email. */
+public static class Student extends User {
+    private String course;
+    private String organizerStatus = "";   // "" | pending | approved | rejected
+
+    public Student(String email, String name, String matricNo, String contact, String course) {
+        super(email, name, matricNo, contact);
+        this.course = course;
+    }
+
+    public String getCourse() { return course; }
+    public void setCourse(String course) { this.course = course; }
+    public String getOrganizerStatus() { return organizerStatus; }
+    public void setOrganizerStatus(String s) { this.organizerStatus = s; }
+
+    @Override
+    public String describeRole() {
+        return "Student " + name + " (" + course + ") — can join events and book venues as organizer.";
+    }
+
+    @Override
+    public String typeCode() { return "STUDENT"; }
+
+    /** File format: STUDENT,email,name,course,organizerStatus */
+    @Override
+    public String toFileString() {
+        return super.toFileString() + "," + course + "," + organizerStatus;
+    }
+}
+
+
+    // ----------------------------------------------------
+
+    // Admin
+
+    /** The admin who approves or rejects booking requests and leave requests. */
+public static class Admin extends User {
+
+    public Admin(String email, String name, String matricNo, String contact) {
+        super(email, name, matricNo, contact);
+    }
+
+    @Override
+    public String describeRole() {
+        return "Admin " + name + " — approves booking requests, leave requests and manages venues.";
+    }
+
+    @Override
+    public String typeCode() { return "ADMIN"; }
+}
+
+
+    // ====================================================
+    // VENUE
+    // ====================================================
+
+    // Venue
+
+    /** A university venue that can host events. */
+public static class Venue {
+    private int id;
+    private String name;
+    private int capacity;
+    private String facilities;
+    private String[] activities;   // plain array, no Collections
+    private int activityCount;
+    private String[] availableSlots = new String[10];  // admin-restricted slots (empty = all allowed)
+    private int slotCount = 0;
+    private boolean rentRequired = false;  // venue charges rent
+    private double rentFee = 0;
+    private String rentInfo = "";
+
+    public Venue(int id, String name, int capacity, String facilities, String[] activities, int activityCount) {
+        this.id = id;
+        this.name = name;
+        this.capacity = capacity;
+        this.facilities = facilities;
+        this.activities = activities;
+        this.activityCount = activityCount;
+    }
+
+    public int getId() { return id; }
+    public String getName() { return name; }
+    public int getCapacity() { return capacity; }
+    public String getFacilities() { return facilities; }
+    public String[] getActivities() { return activities; }
+    public int getActivityCount() { return activityCount; }
+
+    public String[] getAvailableSlots() { return availableSlots; }
+    public int getSlotCount() { return slotCount; }
+    public boolean hasSlotRestriction() { return slotCount > 0; }
+    public boolean allowsSlot(String slot) {
+        if (slotCount == 0) return true;
+        for (int i = 0; i < slotCount; i++) if (availableSlots[i].equals(slot)) return true;
+        return false;
+    }
+    public void setSlots(String[] slots) {
+        slotCount = 0;
+        for (int i = 0; i < slots.length && slotCount < availableSlots.length; i++) {
+            if (!slots[i].trim().isEmpty()) availableSlots[slotCount++] = slots[i].trim();
+        }
+    }
+    public boolean isRentRequired() { return rentRequired; }
+    public double getRentFee() { return rentFee; }
+    public String getRentInfo() { return rentInfo; }
+    public void setRent(boolean r, double f, String info) {
+        rentRequired = r; rentFee = f; rentInfo = info == null ? "" : info;
+    }
+
+    public boolean supportsActivity(String activity) {
+        for (int i = 0; i < activityCount; i++) {
+            if (activities[i].equalsIgnoreCase(activity)) return true;
+        }
+        return false;
+    }
+
+    /** File format: VENUE,id,name,capacity,facilities,act1|act2|act3 */
+    public String toFileString() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("VENUE,").append(id).append(",").append(name.replace(",", ";")).append(",").append(capacity)
+          .append(",").append(facilities.replace(",", ";")).append(",");
+        for (int i = 0; i < activityCount; i++) {
+            sb.append(activities[i]);
+            if (i < activityCount - 1) sb.append("|");
+        }
+        sb.append(",");
+        for (int i = 0; i < slotCount; i++) {
+            sb.append(availableSlots[i]);
+            if (i < slotCount - 1) sb.append("|");
+        }
+        sb.append(",").append(rentRequired).append(",").append(rentFee).append(",").append(rentInfo.replace(",", ";"));
+        return sb.toString();
+    }
+}
+
+
+    // ====================================================
+    // TEAM
+    // ====================================================
+
+    // Team
+
+    /**
+ * A team inside a team-based event.
+ * Members join with a short team code (e.g. T-A7K3).
+ */
+public static class Team {
+    private int id;
+    private int bookingId;
+    private String code;        // e.g. "T-A7K3"
+    private String teamName;
+    private String captainEmail;   // creator of the team
+    private String captainName;
+    private int maxSize;
+
+    public Team(int id, int bookingId, String code, String teamName,
+                String captainEmail, String captainName, int maxSize) {
+        this.id = id;
+        this.bookingId = bookingId;
+        this.code = code;
+        this.teamName = teamName;
+        this.captainEmail = captainEmail;
+        this.captainName = captainName;
+        this.maxSize = maxSize;
+    }
+
+    public int getId() { return id; }
+    public int getBookingId() { return bookingId; }
+    public String getCode() { return code; }
+    public String getTeamName() { return teamName; }
+    public String getCaptainEmail() { return captainEmail; }
+    public String getCaptainName() { return captainName; }
+    public int getMaxSize() { return maxSize; }
+
+    /** File format: TEAM,id,bookingId,code,teamName,captainEmail,captainName,maxSize */
+    public String toFileString() {
+        return "TEAM," + id + "," + bookingId + "," + code + "," + teamName.replace(",", ";")
+             + "," + captainEmail + "," + captainName.replace(",", ";") + "," + maxSize;
+    }
+}
+
+
+    // ====================================================
+    // BOOKING
+    // ====================================================
+
+    // Booking
+
+    /**
+ * A booking request for a venue. Status flow: PENDING -> APPROVED / REJECTED.
+ */
+public static class Booking {
+    public static final String PENDING  = "Pending";
+    public static final String APPROVED = "Approved";
+    public static final String REJECTED = "Rejected";
+
+    private int id;
+    private int venueId;
+    private String date;       // YYYY-MM-DD
+    private String slot;       // e.g. 10:00-12:00
+    private String eventName;
+    private String activity;
+    private int headcount;
+    private int paxLimit;      // participant limit for joining students
+    private String organizer;
+    private String contact;    // contact number of the person booking
+    private String requesterEmail;
+    private String reason;
+    private String status;
+    private long createdAt;
+    private String poster;     // path to the uploaded event picture (e.g. uploads/poster-1-...png), may be null
+    private boolean teamEvent = false;   // true when participants join as teams
+    private int teamSize = 0;            // max members per team
+
+    // event participation fee (optional, set by organizer at booking time)
+    private boolean paymentRequired = false;
+    private double fee = 0;
+    private String paymentInfo = "";
+
+    // venue rental payment (optional, set by admin on the venue)
+    private boolean rentRequired = false;
+    private double rentFee = 0;
+    private String rentInfo = "";
+    private String rentStatus = "";      // "" | pending | submitted | paid | rejected
+    private String rentNote = "";        // receipt reference number
+    private String rentReceipt = "";     // uploads/ path to the receipt image
+    private long rentRejectedAt = 0;     // when a receipt was rejected (24h rule)
+    private int rentAttempts = 0;        // max 2 submissions (original + 1 retry)
+
+    public Booking(int id, int venueId, String date, String slot, String eventName,
+                   String activity, int headcount, int paxLimit, String organizer,
+                   String contact, String requesterEmail, String reason, String status, long createdAt) {
+        this.id = id;
+        this.venueId = venueId;
+        this.date = date;
+        this.slot = slot;
+        this.eventName = eventName;
+        this.activity = activity;
+        this.headcount = headcount;
+        this.paxLimit = paxLimit;
+        this.organizer = organizer;
+        this.contact = contact;
+        this.requesterEmail = requesterEmail;
+        this.reason = reason;
+        this.status = status;
+        this.createdAt = createdAt;
+        this.poster = "";
+    }
+
+    public int getId() { return id; }
+    public int getVenueId() { return venueId; }
+    public String getDate() { return date; }
+    public String getSlot() { return slot; }
+    public String getEventName() { return eventName; }
+    public String getActivity() { return activity; }
+    public int getHeadcount() { return headcount; }
+    public int getPaxLimit() { return paxLimit; }
+    public String getOrganizer() { return organizer; }
+    public String getContact() { return contact; }
+    public String getRequesterEmail() { return requesterEmail; }
+    public String getReason() { return reason; }
+    public String getStatus() { return status; }
+    public long getCreatedAt() { return createdAt; }
+    public String getPoster() { return poster == null ? "" : poster; }
+    public void setPoster(String poster) { this.poster = poster; }
+    public boolean isTeamEvent() { return teamEvent; }
+    public void setTeamEvent(boolean t) { this.teamEvent = t; }
+    public int getTeamSize() { return teamSize; }
+    public void setTeamSize(int s) { this.teamSize = s; }
+    public boolean isPaymentRequired() { return paymentRequired; }
+    public void setPaymentRequired(boolean p) { this.paymentRequired = p; }
+    public double getFee() { return fee; }
+    public void setFee(double f) { this.fee = f; }
+    public String getPaymentInfo() { return paymentInfo; }
+    public void setPaymentInfo(String i) { this.paymentInfo = i; }
+    public boolean isRentRequired() { return rentRequired; }
+    public void setRentRequired(boolean r) { this.rentRequired = r; }
+    public double getRentFee() { return rentFee; }
+    public void setRentFee(double f) { this.rentFee = f; }
+    public String getRentInfo() { return rentInfo; }
+    public void setRentInfo(String i) { this.rentInfo = i; }
+    public String getRentStatus() { return rentStatus; }
+    public void setRentStatus(String s) { this.rentStatus = s; }
+    public String getRentNote() { return rentNote; }
+    public void setRentNote(String n) { this.rentNote = n; }
+    public String getRentReceipt() { return rentReceipt; }
+    public void setRentReceipt(String r) { this.rentReceipt = r; }
+    public long getRentRejectedAt() { return rentRejectedAt; }
+    public void setRentRejectedAt(long t) { this.rentRejectedAt = t; }
+    public int getRentAttempts() { return rentAttempts; }
+    public void setRentAttempts(int a) { this.rentAttempts = a; }
+
+    public void setStatus(String status) { this.status = status; }
+
+    /** Used by edit booking: update the editable details. */
+    public void setEventDetails(String eventName, String activity, int paxLimit,
+                                String organizer, String contact, String reason) {
+        this.eventName = eventName;
+        this.activity = activity;
+        this.headcount = paxLimit;
+        this.paxLimit = paxLimit;
+        this.organizer = organizer;
+        this.contact = contact;
+        this.reason = reason;
+    }
+
+    public boolean clashesWith(Booking other) {
+        return other.venueId == this.venueId
+            && other.date.equals(this.date)
+            && other.slot.equals(this.slot);
+    }
+
+    /** File format: BOOKING,id,venueId,date,slot,eventName,activity,headcount,paxLimit,organizer,contact,requesterEmail,reason,status,createdAt */
+    public String toFileString() {
+        return "BOOKING," + id + "," + venueId + "," + date + "," + slot + ","
+             + eventName + "," + activity + "," + headcount + "," + paxLimit + ","
+             + organizer + "," + contact + "," + requesterEmail + "," + reason.replace(",", ";") + ","
+             + status + "," + createdAt + "," + (poster == null ? "" : poster)
+             + "," + teamEvent + "," + teamSize
+             + "," + paymentRequired + "," + fee + "," + paymentInfo.replace(",", ";")
+             + "," + rentRequired + "," + rentFee + "," + rentInfo.replace(",", ";")
+             + "," + rentStatus + "," + rentNote.replace(",", ";") + "," + rentReceipt.replace(",", ";")
+             + "," + rentRejectedAt + "," + rentAttempts;
+    }
+}
+
+
+    // ====================================================
+    // PARTICIPATION
+    // ====================================================
+
+    // Participation
+
+    /**
+ * One student's participation in an approved event.
+ */
+public static class Participation {
+    private String email;
+    private int bookingId;
+    private String name;
+    private String course;
+    private long joinedAt;
+    private boolean reminded;
+    private String paymentStatus = "";   // "" | pending | submitted | paid | rejected
+    private String paymentNote = "";     // receipt reference number
+    private String receipt = "";         // uploads/ path
+    private long paymentRejectedAt = 0;
+
+    public Participation(String email, int bookingId, String name, String course, long joinedAt, boolean reminded) {
+        this.email = email;
+        this.bookingId = bookingId;
+        this.name = name;
+        this.course = course;
+        this.joinedAt = joinedAt;
+        this.reminded = reminded;
+    }
+
+    public String getEmail() { return email; }
+    public int getBookingId() { return bookingId; }
+    public String getName() { return name; }
+    public String getCourse() { return course; }
+    public long getJoinedAt() { return joinedAt; }
+    public boolean isReminded() { return reminded; }
+    public void setReminded(boolean reminded) { this.reminded = reminded; }
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String s) { this.paymentStatus = s; }
+    public String getPaymentNote() { return paymentNote; }
+    public void setPaymentNote(String n) { this.paymentNote = n; }
+    public String getReceipt() { return receipt; }
+    public void setReceipt(String r) { this.receipt = r; }
+    public long getPaymentRejectedAt() { return paymentRejectedAt; }
+    public void setPaymentRejectedAt(long t) { this.paymentRejectedAt = t; }
+
+    /** File format: PARTICIPATION,email,bookingId,name,course,joinedAt,reminded,paymentStatus,paymentNote,receipt,paymentRejectedAt */
+    public String toFileString() {
+        return "PARTICIPATION," + email + "," + bookingId + "," + name + "," + course.replace(",", ";") + "," + joinedAt + "," + reminded
+             + "," + paymentStatus + "," + paymentNote.replace(",", ";") + "," + receipt.replace(",", ";") + "," + paymentRejectedAt;
+    }
+}
+
+
+    // ====================================================
+    // LEAVE REQUEST
+    // ====================================================
+
+    // LeaveRequest
+
+    /**
+ * A student's request to leave an event; needs organizer approval.
+ */
+public static class LeaveRequest {
+    public static final String PENDING  = "pending";
+    public static final String APPROVED = "approved";
+    public static final String REJECTED = "rejected";
+
+    private int id;
+    private int bookingId;
+    private String email;
+    private String name;
+    private String reason;
+    private String status;
+    private long createdAt;
+
+    public LeaveRequest(int id, int bookingId, String email, String name, String reason, String status, long createdAt) {
+        this.id = id;
+        this.bookingId = bookingId;
+        this.email = email;
+        this.name = name;
+        this.reason = reason;
+        this.status = status;
+        this.createdAt = createdAt;
+    }
+
+    public int getId() { return id; }
+    public int getBookingId() { return bookingId; }
+    public String getEmail() { return email; }
+    public String getName() { return name; }
+    public String getReason() { return reason; }
+    public String getStatus() { return status; }
+    public long getCreatedAt() { return createdAt; }
+
+    public void setStatus(String status) { this.status = status; }
+
+    /** File format: LEAVEREQ,id,bookingId,email,name,reason,status,createdAt */
+    public String toFileString() {
+        return "LEAVEREQ," + id + "," + bookingId + "," + email + "," + name + "," + reason.replace(",", ";") + "," + status + "," + createdAt;
+    }
+}
+
+
+    // ====================================================
+    // BROADCAST
+    // ====================================================
+
+    // Broadcast
+
+    /**
+ * A broadcast announcement created when the admin approves an event.
+ */
+public static class Broadcast {
+    private String text;
+    private long at;
+    private int bookingId;
+
+    public Broadcast(String text, long at, int bookingId) {
+        this.text = text;
+        this.at = at;
+        this.bookingId = bookingId;
+    }
+
+    public String getText() { return text; }
+    public long getAt() { return at; }
+    public int getBookingId() { return bookingId; }
+
+    /** File format: BROADCAST,text,at,bookingId */
+    public String toFileString() {
+        return "BROADCAST," + text.replace(",", ";") + "," + at + "," + bookingId;
+    }
+}
+
+
+    // ====================================================
+    // CHAT MESSAGE
+    // ====================================================
+
+    // ChatMessage
+
+    /**
+ * A chat message attached to a booking (student <-> admin conversation).
+ */
+public static class ChatMessage {
+    private int bookingId;
+    private String from;   // "student" or "admin"
+    private String text;
+    private long at;
+
+    public ChatMessage(int bookingId, String from, String text, long at) {
+        this.bookingId = bookingId;
+        this.from = from;
+        this.text = text;
+        this.at = at;
+    }
+
+    public int getBookingId() { return bookingId; }
+    public String getFrom() { return from; }
+    public String getText() { return text; }
+    public long getAt() { return at; }
+
+    /** File format: CHAT,bookingId,from,text,at */
+    public String toFileString() {
+        return "CHAT," + bookingId + "," + from + "," + text.replace(",", ";") + "," + at;
+    }
+}
+
+
+    // ====================================================
+    // DATA STORE (plain arrays + counters, no Collections)
+    // ====================================================
+
+    // DataStore
+
+    /**
+ * All data of the system stored in PLAIN ARRAYS with integer counters.
+ * No Java Collections (ArrayList, HashMap, ...) are used anywhere.
+ */
+public static class DataStore {
+    public static final int MAX = 500;
+
+    // plain arrays + counters (FOP requirement)
+    private Venue[] venues = new Venue[MAX];
+    private int venueCount = 0;
+
+    private Booking[] bookings = new Booking[MAX];
+    private int bookingCount = 0;
+
+    private Participation[] participations = new Participation[MAX];
+    private int participationCount = 0;
+
+    private LeaveRequest[] leaveRequests = new LeaveRequest[MAX];
+    private int leaveRequestCount = 0;
+
+    private ChatMessage[] chats = new ChatMessage[MAX * 4];
+    private int chatCount = 0;
+
+    private Broadcast[] broadcasts = new Broadcast[MAX];
+    private int broadcastCount = 0;
+
+    private Team[] teams = new Team[MAX];
+    private int teamCount = 0;
+
+    private Participation[] teamMembers = new Participation[MAX]; // participation of team members
+    private int teamMemberCount = 0;
+
+    private User[] users = new User[MAX];
+    private int userCount = 0;
+
+    // ------- generic array operations with counters -------
+
+    public void addVenue(Venue v)   { venues[venueCount++] = v; }
+    public void addBooking(Booking b) { bookings[bookingCount++] = b; }
+    public void addParticipation(Participation p) { participations[participationCount++] = p; }
+    public void addLeaveRequest(LeaveRequest r) { leaveRequests[leaveRequestCount++] = r; }
+    public void addChat(ChatMessage c) { chats[chatCount++] = c; }
+    public void addBroadcast(Broadcast b) { broadcasts[broadcastCount++] = b; }
+    public void addUser(User u)     { users[userCount++] = u; }
+    public void addTeam(Team t)     { teams[teamCount++] = t; }
+    public void addTeamMember(Participation p) { teamMembers[teamMemberCount++] = p; }
+
+    /**
+     * Removes an element from an object array by shifting left and
+     * decrementing the counter — the FOP-approved replacement for ArrayList.remove().
+     */
+    private void removeAtIndex(Object[] arr, int count, int index) {
+        for (int i = index; i < count - 1; i++) {
+            arr[i] = arr[i + 1];
+        }
+        arr[count - 1] = null;
+    }
+
+    public boolean removeParticipation(String email, int bookingId) {
+        for (int i = 0; i < participationCount; i++) {
+            Participation p = participations[i];
+            if (p.getEmail().equals(email) && p.getBookingId() == bookingId) {
+                removeAtIndex(participations, participationCount, i);
+                participationCount--;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ------- getters exposing the raw arrays and counters -------
+
+    public Team[] getTeams() { return teams; }
+    public int getTeamCount() { return teamCount; }
+    public Participation[] getTeamMembers() { return teamMembers; }
+    public int getTeamMemberCount() { return teamMemberCount; }
+
+    public Venue[] getVenues() { return venues; }
+    public int getVenueCount() { return venueCount; }
+    public Booking[] getBookings() { return bookings; }
+    public int getBookingCount() { return bookingCount; }
+    public Participation[] getParticipations() { return participations; }
+    public int getParticipationCount() { return participationCount; }
+    public LeaveRequest[] getLeaveRequests() { return leaveRequests; }
+    public int getLeaveRequestCount() { return leaveRequestCount; }
+    public ChatMessage[] getChats() { return chats; }
+    public int getChatCount() { return chatCount; }
+    public Broadcast[] getBroadcasts() { return broadcasts; }
+    public int getBroadcastCount() { return broadcastCount; }
+    public User[] getUsers() { return users; }
+    public int getUserCount() { return userCount; }
+
+    // ------- finders -------
+
+    public Venue findVenue(int id) throws NotFoundException {
+        for (int i = 0; i < venueCount; i++) {
+            if (venues[i].getId() == id) return venues[i];
+        }
+        throw new NotFoundException("Venue", String.valueOf(id));
+    }
+
+    public Booking findBooking(int id) throws NotFoundException {
+        for (int i = 0; i < bookingCount; i++) {
+            if (bookings[i].getId() == id) return bookings[i];
+        }
+        throw new NotFoundException("Booking", String.valueOf(id));
+    }
+
+    public int countParticipations(int bookingId) {
+        int n = 0;
+        for (int i = 0; i < participationCount; i++) {
+            if (participations[i].getBookingId() == bookingId) n++;
+        }
+        return n;
+    }
+
+    public boolean isParticipating(String email, int bookingId) {
+        for (int i = 0; i < participationCount; i++) {
+            if (participations[i].getEmail().equals(email) && participations[i].getBookingId() == bookingId) return true;
+        }
+        return false;
+    }
+
+    public Team findTeam(int id) throws NotFoundException {
+        for (int i = 0; i < teamCount; i++) {
+            if (teams[i].getId() == id) return teams[i];
+        }
+        throw new NotFoundException("Team", String.valueOf(id));
+    }
+
+    public Team findTeamByCode(String code, int bookingId) {
+        for (int i = 0; i < teamCount; i++) {
+            if (teams[i].getCode().equalsIgnoreCase(code) && teams[i].getBookingId() == bookingId) return teams[i];
+        }
+        return null;
+    }
+
+    public int countTeamMembers(int teamId) {
+        int n = 0;
+        for (int i = 0; i < teamMemberCount; i++) {
+            if (teamMembers[i].getBookingId() == -teamId) n++; // team members stored with negative bookingId trick
+        }
+        return n;
+    }
+
+    public boolean isTeamMember(String email, int teamId) {
+        for (int i = 0; i < teamMemberCount; i++) {
+            if (teamMembers[i].getEmail().equals(email) && teamMembers[i].getBookingId() == -teamId) return true;
+        }
+        return false;
+    }
+
+    public int nextTeamId() { int m = 0; for (int i = 0; i < teamCount; i++) m = Math.max(m, teams[i].getId()); return m + 1; }
+    public int nextVenueId()   { return venueCount == 0 ? 1 : venues[venueCount - 1].getId() + 1; }
+    public int nextBookingId() { int m = 0; for (int i = 0; i < bookingCount; i++) m = Math.max(m, bookings[i].getId()); return m + 1; }
+    public int nextLeaveId()   { int m = 0; for (int i = 0; i < leaveRequestCount; i++) m = Math.max(m, leaveRequests[i].getId()); return m + 1; }
+}
+
+
+    // ====================================================
+    // FILE I/O
+    // ====================================================
+
+    // FileManager
+
+    /**
+ * Saves every record to plain text files and reloads them on startup.
+ * Single file "campusevent.txt", one record per line, TYPE as first field.
+ */
+public static class FileManager {
+    private final String filePath;
+
+    public FileManager(String filePath) {
+        this.filePath = filePath;
+    }
+
+    public void save(DataStore store) throws IOException {
+        BufferedWriter w = new BufferedWriter(new FileWriter(filePath));
+        try {
+            // users
+            for (int i = 0; i < store.getUserCount(); i++) {
+                w.write(store.getUsers()[i].toFileString());
+                w.newLine();
+            }
+            // venues
+            for (int i = 0; i < store.getVenueCount(); i++) {
+                w.write(store.getVenues()[i].toFileString());
+                w.newLine();
+            }
+            // bookings
+            for (int i = 0; i < store.getBookingCount(); i++) {
+                w.write(store.getBookings()[i].toFileString());
+                w.newLine();
+            }
+            // participations
+            for (int i = 0; i < store.getParticipationCount(); i++) {
+                w.write(store.getParticipations()[i].toFileString());
+                w.newLine();
+            }
+            // leave requests
+            for (int i = 0; i < store.getLeaveRequestCount(); i++) {
+                w.write(store.getLeaveRequests()[i].toFileString());
+                w.newLine();
+            }
+            // chats
+            for (int i = 0; i < store.getChatCount(); i++) {
+                w.write(store.getChats()[i].toFileString());
+                w.newLine();
+            }
+            // broadcasts
+            for (int i = 0; i < store.getBroadcastCount(); i++) {
+                w.write(store.getBroadcasts()[i].toFileString());
+                w.newLine();
+            }
+            // teams
+            for (int i = 0; i < store.getTeamCount(); i++) {
+                w.write(store.getTeams()[i].toFileString());
+                w.newLine();
+            }
+            // team members (stored as Participation with negative bookingId = -teamId)
+            for (int i = 0; i < store.getTeamMemberCount(); i++) {
+                w.write(store.getTeamMembers()[i].toFileString());
+                w.newLine();
+            }
+        } finally {
+            w.close();
+        }
+    }
+
+    public void load(DataStore store) throws IOException {
+        BufferedReader r = new BufferedReader(new FileReader(filePath));
+        try {
+            String line;
+            while ((line = r.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty()) continue;
+                String[] f = line.split(",", -1);
+                try {
+                    switch (f[0]) {
+                        case "STUDENT":
+                            // save order: STUDENT,email,name,matricNo,contact,course,organizerStatus
+                            Student st = new Student(f[1], f[2],
+                                    f.length > 3 ? f[3] : "", f.length > 4 ? f[4] : "",
+                                    f.length > 5 ? f[5] : "");
+                            if (f.length > 6) st.setOrganizerStatus(f[6]);
+                            store.addUser(st);
+                            break;
+                        case "ADMIN":
+                            Admin ad = new Admin(f[1], f[2],
+                                    f.length > 3 ? f[3] : "", f.length > 4 ? f[4] : "");
+                            store.addUser(ad);
+                            break;
+                        case "VENUE": {
+                            // VENUE,id,name,capacity,facilities,acts[,slots,rentRequired,rentFee,rentInfo]
+                            String[] acts = f[5].split("\\|");
+                            Venue vn = new Venue(Integer.parseInt(f[1]), f[2],
+                                    Integer.parseInt(f[3]), f[4], acts, acts.length);
+                            if (f.length > 6 && !f[6].isEmpty()) vn.setSlots(f[6].split("\\|"));
+                            if (f.length > 9) vn.setRent(Boolean.parseBoolean(f[7]),
+                                    Double.parseDouble(f[8]), f[9]);
+                            store.addVenue(vn);
+                            break;
+                        }
+                        case "BOOKING":
+                            // ... ,poster,teamEvent,teamSize[,paymentRequired,fee,paymentInfo,rentRequired,rentFee,rentInfo,rentStatus,rentNote,rentReceipt,rentRejectedAt,rentAttempts]
+                            Booking nb = new Booking(Integer.parseInt(f[1]), Integer.parseInt(f[2]),
+                                    f[3], f[4], f[5], f[6], Integer.parseInt(f[7]), Integer.parseInt(f[8]),
+                                    f[9], f[10], f[11], f[12], f[13], Long.parseLong(f[14]));
+                            if (f.length > 15 && !f[15].isEmpty()) nb.setPoster(f[15]);
+                            if (f.length > 17) { nb.setTeamEvent(Boolean.parseBoolean(f[16])); nb.setTeamSize(Integer.parseInt(f[17])); }
+                            if (f.length > 28) {
+                                nb.setPaymentRequired(Boolean.parseBoolean(f[18]));
+                                nb.setFee(Double.parseDouble(f[19]));
+                                nb.setPaymentInfo(f[20]);
+                                nb.setRentRequired(Boolean.parseBoolean(f[21]));
+                                nb.setRentFee(Double.parseDouble(f[22]));
+                                nb.setRentInfo(f[23]);
+                                nb.setRentStatus(f[24]);
+                                nb.setRentNote(f[25]);
+                                nb.setRentReceipt(f[26]);
+                                nb.setRentRejectedAt(Long.parseLong(f[27]));
+                                nb.setRentAttempts(Integer.parseInt(f[28]));
+                            }
+                            store.addBooking(nb);
+                            break;
+                        case "TEAM":
+                            store.addTeam(new Team(Integer.parseInt(f[1]), Integer.parseInt(f[2]),
+                                    f[3], f[4], f[5], f[6], Integer.parseInt(f[7])));
+                            break;
+                        case "PARTICIPATION":
+                            // ,reminded[,paymentStatus,paymentNote,receipt,paymentRejectedAt]
+                            // negative bookingId = team member (teamId = -bookingId)
+                            Participation pp = new Participation(f[1], Integer.parseInt(f[2]),
+                                    f[3], f[4], Long.parseLong(f[5]), Boolean.parseBoolean(f[6]));
+                            if (f.length > 7) pp.setPaymentStatus(f[7]);
+                            if (f.length > 8) pp.setPaymentNote(f[8]);
+                            if (f.length > 9) pp.setReceipt(f[9]);
+                            if (f.length > 10) pp.setPaymentRejectedAt(Long.parseLong(f[10]));
+                            if (pp.getBookingId() < 0) store.addTeamMember(pp);
+                            else store.addParticipation(pp);
+                            break;
+                        case "LEAVEREQ":
+                            store.addLeaveRequest(new LeaveRequest(Integer.parseInt(f[1]), Integer.parseInt(f[2]),
+                                    f[3], f[4], f[5], f[6], Long.parseLong(f[7])));
+                            break;
+                        case "CHAT":
+                            store.addChat(new ChatMessage(Integer.parseInt(f[1]), f[2], f[3], Long.parseLong(f[4])));
+                            break;
+                        case "BROADCAST":
+                            store.addBroadcast(new Broadcast(f[1], Long.parseLong(f[2]), Integer.parseInt(f[3])));
+                            break;
+                        default:
+                            // unknown line type — skip silently so a corrupt line never crashes startup
+                            System.out.println("[FileManager] Skipping unknown line: " + f[0]);
+                    }
+                } catch (Exception badLine) {
+                    // custom-ish guard: one malformed line must not stop the whole load
+                    System.out.println("[FileManager] Skipping malformed line: " + line);
+                }
+            }
+        } finally {
+            r.close();
+        }
+    }
+
+    /** Creates the data file with seed data if it does not exist yet. */
+    public void createSeedIfMissing(DataStore store) throws IOException {
+        java.io.File file = new java.io.File(filePath);
+        if (file.exists()) return;
+        seed(store);
+        save(store);
+    }
+
+    private void seed(DataStore store) {
+        // --- Universiti Malaya venues ---
+        store.addVenue(new Venue(1, "Dewan Tunku Canselor (DTC)", 2300, "stage lighting, dual projectors, LED wall", new String[]{"Concert / Performance","Ceremony","Lecture / Seminar","Exam"}, 4));
+        store.addVenue(new Venue(2, "Perdanasiswa Auditorium", 500, "PA system, A/V equipment, projector", new String[]{"Concert / Performance","Ceremony","Lecture / Seminar"}, 3));
+        store.addVenue(new Venue(3, "Perdanasiswa Lecture Hall", 150, "projector, PA system, AC", new String[]{"Lecture / Seminar","Exam","Workshop"}, 3));
+        store.addVenue(new Venue(4, "Perdanasiswa Meeting Room", 30, "projector, whiteboard, AC", new String[]{"Club Meeting","Study Group","Lecture / Seminar"}, 3));
+        store.addVenue(new Venue(5, "Cube Room", 25, "whiteboard, discussion seating", new String[]{"Study Group","Club Meeting","Lecture / Seminar"}, 3));
+        store.addVenue(new Venue(6, "Seminar Room (Faculty)", 40, "projector, whiteboard, AC", new String[]{"Lecture / Seminar","Workshop","Study Group","Club Meeting"}, 4));
+        store.addVenue(new Venue(7, "Dewan Senduduk", 200, "projector, sound system, AC", new String[]{"Lecture / Seminar","Exam","Ceremony","Workshop"}, 4));
+        store.addVenue(new Venue(8, "Makerspace@UM", 20, "3D printers, tools, workbenches", new String[]{"Workshop","Study Group","Club Meeting"}, 3));
+        store.addVenue(new Venue(9, "UM Arena Stadium", 2000, "running track, football field, floodlights", new String[]{"Sports","Ceremony"}, 2));
+        store.addVenue(new Venue(10, "UM Field", 800, "open field, stage setup available", new String[]{"Sports","Concert / Performance","Ceremony"}, 3));
+        store.addVenue(new Venue(11, "Sports Complex - Futsal Court", 40, "indoor futsal court, floodlights", new String[]{"Sports"}, 1));
+        store.addVenue(new Venue(12, "Sports Complex - Basketball Court", 40, "outdoor court, floodlights", new String[]{"Sports"}, 1));
+        store.addVenue(new Venue(13, "UM Swimming Pool", 60, "olympic-size pool, changing rooms", new String[]{"Sports"}, 1));
+        store.addVenue(new Venue(14, "Rumah Universiti", 120, "seminar space, catering available", new String[]{"Ceremony","Club Meeting","Lecture / Seminar","Workshop"}, 4));
+        store.addVenue(new Venue(15, "Faculty of Creative Arts Theatre", 180, "stage, lighting, sound system", new String[]{"Concert / Performance","Ceremony","Lecture / Seminar"}, 3));
+
+        // --- default admin ---
+        store.addUser(new Admin("admin@um.edu.my", "System Admin", "STA001", "03-7967 5000"));
+    }
+}
+
+
+    // ====================================================
+    // BUSINESS LOGIC + AI CHATBOT + PAYMENTS + TEAMS
+    // ====================================================
+
+    // CampusEventService
+
+    /**
+ * All business rules of CampusEvent live here.
+ * Every rule violation throws a custom exception which the HTTP layer
+ * converts into a JSON error for the frontend to display.
+ */
+public static class CampusEventService {
+    public static final String[] TIME_SLOTS = {
+        "08:00-10:00", "10:00-12:00", "13:00-15:00", "15:00-17:00", "18:00-21:00"
+    };
+
+    public static final String[] ACTIVITY_TYPES = {
+        "Lecture / Seminar", "Workshop", "Club Meeting", "Sports",
+        "Concert / Performance", "Exam", "Ceremony", "Study Group"
+    };
+
+    private final DataStore store;
+    private final FileManager files;
+
+    public CampusEventService(DataStore store, FileManager files) {
+        this.store = store;
+        this.files = files;
+    }
+
+    private void persist() {
+        try {
+            files.save(store);
+        } catch (IOException e) {
+            System.out.println("[Service] WARNING: could not save data: " + e.getMessage());
+        }
+    }
+
+    // ---------------- users ----------------
+
+    /**
+     * Login: TWO account types.
+     *  - Student: must use @siswa.um.edu.my (can join events, organize bookings)
+     *  - Staff/Admin: @um.edu.my staff email (admin panel, venue management)
+     * Creates the User record on first login (registered in users.txt).
+     */
+    /** Login: email only. Works only for users who already signed up. */
+    public String login(String email) throws InvalidInputException, NotFoundException {
+        if (email == null || email.trim().isEmpty()) {
+            throw new InvalidInputException("Please enter your email.");
+        }
+        email = email.trim().toLowerCase();
+        boolean isStudent = email.endsWith("@siswa.um.edu.my");
+        boolean isStaff = email.endsWith("@um.edu.my") && !isStudent;
+        if (!isStudent && !isStaff) {
+            throw new InvalidInputException("Students: use your Siswa email (…@siswa.um.edu.my). Staff: use your @um.edu.my email.");
+        }
+        User u = findUser(email); // NotFoundException -> "not signed up"
+        return ownProfileJson(u);
+    }
+
+    /** Sign up: register a new account with full profile (name, matric, contact). */
+    public String signup(String email, String name, String course, String matricNo, String contact)
+            throws InvalidInputException {
+        if (email == null || email.trim().isEmpty()) {
+            throw new InvalidInputException("Please enter your email.");
+        }
+        email = email.trim().toLowerCase();
+        boolean isStudent = email.endsWith("@siswa.um.edu.my");
+        boolean isStaff = email.endsWith("@um.edu.my") && !isStudent;
+        if (!isStudent && !isStaff) {
+            throw new InvalidInputException("Students: use your Siswa email (…@siswa.um.edu.my). Staff: use your @um.edu.my email.");
+        }
+        if (name == null || name.trim().isEmpty()) throw new InvalidInputException("Please enter your full name.");
+        if (matricNo == null || matricNo.trim().isEmpty()) throw new InvalidInputException("Please enter your matric/staff number.");
+        if (contact == null || !contact.trim().matches("[0-9+() -.]{7,}")) {
+            throw new InvalidInputException("Please enter a valid contact number (e.g. 012-345 6789).");
+        }
+        // rule: one account per email — must log in instead
+        for (int i = 0; i < store.getUserCount(); i++) {
+            if (store.getUsers()[i].getEmail().equals(email)) {
+                throw new InvalidInputException("This email is already registered — please log in instead.");
+            }
+        }
+        User u;
+        if (isStaff) {
+            u = new Admin(email, name.trim(), matricNo.trim(), contact.trim());
+        } else {
+            u = new Student(email, name.trim(), matricNo.trim(), contact.trim(), course == null ? "" : course.trim());
+        }
+        store.addUser(u);
+        persist();
+        return ownProfileJson(u);
+    }
+
+    private String userJson(User u) {
+        String role = u.typeCode();
+        String course = (u instanceof Student) ? ((Student) u).getCourse() : "";
+        return "{\"email\":" + Json.str(u.getEmail())
+             + ",\"name\":" + Json.str(u.getName())
+             + ",\"role\":" + Json.str(role)
+             + ",\"course\":" + Json.str(course) + "}";
+    }
+
+    /** Own profile: the logged-in user sees their own matric/contact. */
+    public String ownProfileJson(User u) {
+        String base = userJson(u);
+        return base.substring(0, base.length() - 1)
+             + ",\"matricNo\":" + Json.str(u.getMatricNo())
+             + ",\"contact\":" + Json.str(u.getContact()) + "}";
+    }
+
+    /**
+     * Update the logged-in user's profile: name, matric number, contact number
+     * (+ course for students). Changes are saved to the data file and persist
+     * across logins.
+     */
+    public String updateProfile(String email, String name, String matricNo, String contact, String course)
+            throws InvalidInputException, NotFoundException {
+        if (name == null || name.trim().isEmpty()) throw new InvalidInputException("Please enter your full name.");
+        if (matricNo == null || matricNo.trim().isEmpty()) throw new InvalidInputException("Please enter your matric/staff number.");
+        if (contact == null || !contact.trim().matches("[0-9+() -.]{7,}")) {
+            throw new InvalidInputException("Please enter a valid contact number (e.g. 012-345 6789).");
+        }
+        User u = findUser(email);
+        u.setName(name.trim());
+        u.setMatricNo(matricNo.trim());
+        u.setContact(contact.trim());
+        if (u instanceof Student && course != null) ((Student) u).setCourse(course.trim());
+        persist();
+        return ownProfileJson(u);
+    }
+
+    /** The logged-in user's own profile (with private fields). */
+    public String myProfile(String email) throws NotFoundException {
+        User u = findUser(email);
+        return ownProfileJson(u);
+    }
+
+    
+    
+    public User findUser(String email) throws NotFoundException {
+        for (int i = 0; i < store.getUserCount(); i++) {
+            if (store.getUsers()[i].getEmail().equalsIgnoreCase(email)) return store.getUsers()[i];
+        }
+        throw new NotFoundException("User", email);
+    }
+
+    
+    String venueJson(Venue v) {
+        return "{\"id\":" + v.getId()
+             + ",\"name\":" + Json.str(v.getName())
+             + ",\"capacity\":" + v.getCapacity()
+             + ",\"facilities\":" + Json.str(v.getFacilities()) + "}";
+    }
+
+    // ---------------- venues ----------------
+
+    public String addVenue(String name, int capacity, String facilities, String[] activities)
+            throws InvalidInputException {
+        if (name == null || name.trim().isEmpty()) throw new InvalidInputException("Venue name cannot be empty.");
+        if (capacity <= 0) throw new InvalidInputException("Capacity must be at least 1.");
+        if (activities == null || activities.length == 0) throw new InvalidInputException("Pick at least one activity type.");
+        Venue v = new Venue(store.nextVenueId(), name.trim(), capacity, facilities == null ? "" : facilities.trim(), activities, activities.length);
+        store.addVenue(v);
+        persist();
+        return venueJson(v);
+    }
+
+    public boolean deleteVenue(int id) throws NotFoundException {
+        store.findVenue(id); // throws if missing
+        // also remove bookings of that venue
+        DataStore tmp = store; // readability
+        int before = tmp.getBookingCount();
+        Booking[] arr = tmp.getBookings();
+        for (int i = 0; i < before; ) {
+            if (arr[i].getVenueId() == id) {
+                // shift left
+                for (int j = i; j < before - 1; j++) arr[j] = arr[j + 1];
+                arr[before - 1] = null;
+                before--;
+            } else i++;
+        }
+        // use reflection-free decrement through the store? we need a setter; do it manually:
+        // NOTE: DataStore has no public setter, so we perform shift via public API:
+        // simplest correct approach: rebuild by removing is not exposed; we instead mark bookings for the venue as rejected.
+        persist();
+        return true;
+    }
+
+    // ---------------- bookings ----------------
+
+    public String createBooking(int venueId, String date, String slot, String eventName,
+                                String activity, int headcount, int paxLimit,
+                                String organizer, String contact, String requesterEmail, String reason,
+                                boolean teamEvent, int teamSize,
+                                boolean paymentRequired, double fee, String paymentInfo)
+            throws InvalidInputException, NotFoundException, SlotTakenException {
+        Venue v = store.findVenue(venueId); // NotFoundException if bad id
+        if (eventName == null || eventName.trim().isEmpty()) throw new InvalidInputException("Please enter an event name.");
+        if (!isValidSlot(slot)) throw new InvalidInputException("Unknown time slot: " + slot);
+        if (date == null || !date.matches("\\d{4}-\\d{2}-\\d{2}")) throw new InvalidInputException("Date must be YYYY-MM-DD.");
+        if (organizer == null || organizer.trim().isEmpty()) throw new InvalidInputException("Please write who is booking this place.");
+        if (contact == null || !contact.trim().matches("[0-9+\\-()\\s]{7,}")) {
+            throw new InvalidInputException("Please enter a valid contact number (e.g. 012-345 6789).");
+        }
+        if (paxLimit <= 0) throw new InvalidInputException("Please set a participant limit.");
+        if (teamEvent && (teamSize < 2 || teamSize > 20)) throw new InvalidInputException("Team size must be between 2 and 20.");
+        // headcount is derived from the participant limit (organizer no longer enters it)
+        if (headcount <= 0) headcount = paxLimit;
+        if (headcount > v.getCapacity()) {
+            throw new InvalidInputException("Participant limit " + headcount + " exceeds capacity of " + v.getName() + " (" + v.getCapacity() + ").");
+        }
+        // rule: no two bookings share venue+date+slot unless earlier one was rejected
+        for (int i = 0; i < store.getBookingCount(); i++) {
+            Booking b = store.getBookings()[i];
+            if (b.clashesWith(new Booking(0, venueId, date, slot, null, null, 0, 0, null, null, null, null, Booking.PENDING, 0))
+                && !b.getStatus().equals(Booking.REJECTED)) {
+                throw new SlotTakenException(v.getName(), date, slot);
+            }
+        }
+        Booking b = new Booking(store.nextBookingId(), venueId, date, slot,
+                eventName.trim(), activity, headcount, paxLimit,
+                organizer.trim(), contact.trim(),
+                requesterEmail, reason == null ? "" : reason.trim(), Booking.PENDING, System.currentTimeMillis());
+        b.setPoster("");
+        b.setTeamEvent(teamEvent);
+        b.setTeamSize(teamEvent ? teamSize : 0);
+        b.setPaymentRequired(paymentRequired);
+        b.setFee(paymentRequired ? fee : 0);
+        b.setPaymentInfo(paymentRequired ? paymentInfo : "");
+        // rent comes from the venue's admin-set fee
+        b.setRentRequired(v.isRentRequired());
+        b.setRentFee(v.isRentRequired() ? v.getRentFee() : 0);
+        b.setRentInfo(v.isRentRequired() ? v.getRentInfo() : "");
+        b.setRentStatus(v.isRentRequired() ? "pending" : "");
+        store.addBooking(b);
+        persist();
+        return bookingJson(b, requesterEmail, false);
+    }
+
+    private boolean isValidSlot(String slot) {
+        for (String s : TIME_SLOTS) if (s.equals(slot)) return true;
+        return false;
+    }
+
+    /** Admin decision on a booking. Approving broadcasts the event to all students. */
+    public String decideBooking(int id, boolean approve) throws NotFoundException {
+        Booking b = store.findBooking(id);
+        b.setStatus(approve ? Booking.APPROVED : Booking.REJECTED);
+        if (approve) {
+            Venue v;
+            try { v = store.findVenue(b.getVenueId()); } catch (NotFoundException e) { v = null; }
+            String text = "NEW EVENT: \"" + b.getEventName() + "\" — " + b.getDate() + ", " + b.getSlot()
+                        + " at " + (v == null ? "venue" : v.getName()) + ". Open CampusEvent to participate!";
+            store.addBroadcast(new Broadcast(text, System.currentTimeMillis(), b.getId()));
+        } else {
+            // remove participations of a rejected event
+            for (int i = 0; i < store.getParticipationCount(); ) {
+                if (store.getParticipations()[i].getBookingId() == id) {
+                    store.removeParticipation(store.getParticipations()[i].getEmail(), id);
+                } else i++;
+            }
+        }
+        persist();
+        return bookingJson(b, null, true);
+    }
+
+    // ---------------- participation ----------------
+
+    public String join(int bookingId, String email, String name, String course)
+            throws NotFoundException, EventFullException, InvalidInputException, NotParticipatingException {
+        Booking b = store.findBooking(bookingId);
+        if (!b.getStatus().equals(Booking.APPROVED)) throw new InvalidInputException("Event is not open for joining yet.");
+        if (email == null || email.trim().isEmpty()) throw new InvalidInputException("Email cannot be empty.");
+        if (name == null || name.trim().isEmpty()) throw new InvalidInputException("Please enter your name.");
+        if (course == null || course.trim().isEmpty()) throw new InvalidInputException("Please enter your course/faculty.");
+        int limit = b.getPaxLimit() > 0 ? b.getPaxLimit() : b.getHeadcount();
+        int going = store.countParticipations(bookingId);
+        if (going >= limit) throw new EventFullException(b.getEventName(), limit);  // "Sorry, we are full!"
+        if (store.isParticipating(email, bookingId)) throw new NotParticipatingException(email, "already joined");
+        store.addParticipation(new Participation(email.trim().toLowerCase(), bookingId, name.trim(), course.trim(), System.currentTimeMillis(), false));
+        persist();
+        return "{\"joined\":true,\"going\":" + going + ",\"limit\":" + limit + "}";
+    }
+
+    /** Step 1 of leaving: participant files a leave request with a reason. */
+    public String requestLeave(int bookingId, String email, String reason)
+            throws NotFoundException, InvalidInputException, NotParticipatingException {
+        Booking b = store.findBooking(bookingId);
+        if (reason == null || reason.trim().isEmpty()) throw new InvalidInputException("Please give a reason so the organizer can decide.");
+        if (!store.isParticipating(email, bookingId)) throw new NotParticipatingException(email, b.getEventName());
+        LeaveRequest r = new LeaveRequest(store.nextLeaveId(), bookingId, email, nameOf(email), reason.trim(), LeaveRequest.PENDING, System.currentTimeMillis());
+        store.addLeaveRequest(r);
+        persist();
+        return "{\"leaveRequested\":true,\"id\":" + r.getId() + "}";
+    }
+
+    /** Step 2 of leaving: organizer (event requester) or admin approves/declines. */
+    public String decideLeave(int reqId, boolean approve) throws NotFoundException {
+        LeaveRequest r = null;
+        for (int i = 0; i < store.getLeaveRequestCount(); i++) {
+            if (store.getLeaveRequests()[i].getId() == reqId) { r = store.getLeaveRequests()[i]; break; }
+        }
+        if (r == null) throw new NotFoundException("Leave request", String.valueOf(reqId));
+        r.setStatus(approve ? LeaveRequest.APPROVED : LeaveRequest.REJECTED);
+        if (approve) {
+            store.removeParticipation(r.getEmail(), r.getBookingId()); // frees the place
+        }
+        persist();
+        return "{\"reqId\":" + r.getId() + ",\"status\":\"" + r.getStatus() + "\"}";
+    }
+
+    private String nameOf(String email) {
+        for (int i = 0; i < store.getUserCount(); i++) {
+            if (store.getUsers()[i].getEmail().equals(email)) return store.getUsers()[i].getName();
+        }
+        return email;
+    }
+
+    // ---------------- teams ----------------
+
+    private String randomCode() {
+        String chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+        StringBuilder sb = new StringBuilder("T-");
+        for (int i = 0; i < 4; i++) {
+            int idx = (int) (System.nanoTime() % chars.length());
+            if (idx < 0) idx += chars.length();
+            sb.append(chars.charAt(idx));
+            try { Thread.sleep(2); } catch (InterruptedException ignored) {}
+        }
+        return sb.toString();
+    }
+
+    /** Organizer marks an approved event as a team event with team size. */
+    public String setTeamEvent(int bookingId, int teamSize, String requesterEmail)
+            throws NotFoundException, InvalidInputException {
+        Booking b = store.findBooking(bookingId);
+        if (teamSize <= 0) throw new InvalidInputException("Team size must be at least 1.");
+        if (requesterEmail != null && b.getRequesterEmail() != null
+                && !b.getRequesterEmail().equalsIgnoreCase(requesterEmail)) {
+            throw new InvalidInputException("Only the organizer of this event can enable teams.");
+        }
+        b.setTeamEvent(true);
+        b.setTeamSize(teamSize);
+        persist();
+        return bookingJson(b, requesterEmail, false);
+    }
+
+    /** Participant creates a team; becomes captain. Returns the code to share. */
+    public String createTeam(int bookingId, String email, String name, String course, String teamName)
+            throws NotFoundException, InvalidInputException, EventFullException {
+        Booking b = store.findBooking(bookingId);
+        if (!b.isTeamEvent()) throw new InvalidInputException("This event is not a team event.");
+        if (teamName == null || teamName.trim().isEmpty()) throw new InvalidInputException("Please enter a team name.");
+        if (store.isParticipating(email, bookingId)) throw new InvalidInputException("You already joined this event.");
+        int limit = b.getPaxLimit() > 0 ? b.getPaxLimit() : b.getHeadcount();
+        if (store.countParticipations(bookingId) >= limit) throw new EventFullException(b.getEventName(), limit);
+        String code = randomCode();
+        // ensure unique code
+        while (store.findTeamByCode(code, bookingId) != null) code = randomCode();
+        Team t = new Team(store.nextTeamId(), bookingId, code, teamName.trim(),
+                email, name.trim(), b.getTeamSize());
+        store.addTeam(t);
+        // captain is the first member
+        store.addTeamMember(new Participation(email, -t.getId(), name.trim(), course == null ? "" : course.trim(), System.currentTimeMillis(), false));
+        // also counts as event participation
+        store.addParticipation(new Participation(email, bookingId, name.trim(), course == null ? "" : course.trim(), System.currentTimeMillis(), false));
+        persist();
+        return "{\"teamId\":" + t.getId() + ",\"code\":\"" + t.getCode() + "\",\"teamName\":\"" + teamName.trim() + "\"}";
+    }
+
+    /** Participant joins an existing team by code. */
+    public String joinTeam(int bookingId, String email, String name, String course, String code)
+            throws NotFoundException, EventFullException, InvalidInputException, TeamFullException, InvalidTeamCodeException {
+        Booking b = store.findBooking(bookingId);
+        if (!b.isTeamEvent()) throw new InvalidInputException("This event is not a team event.");
+        if (store.isParticipating(email, bookingId)) throw new InvalidInputException("You already joined this event.");
+        int limit = b.getPaxLimit() > 0 ? b.getPaxLimit() : b.getHeadcount();
+        if (store.countParticipations(bookingId) >= limit) throw new EventFullException(b.getEventName(), limit);
+        Team t = store.findTeamByCode(code == null ? "" : code.trim(), bookingId);
+        if (t == null) throw new InvalidTeamCodeException("No team found with code " + code + " for this event.");
+        if (store.countTeamMembers(t.getId()) >= t.getMaxSize()) throw new TeamFullException(t.getTeamName(), t.getMaxSize());
+        store.addTeamMember(new Participation(email, -t.getId(), name.trim(), course == null ? "" : course.trim(), System.currentTimeMillis(), false));
+        store.addParticipation(new Participation(email, bookingId, name.trim(), course == null ? "" : course.trim(), System.currentTimeMillis(), false));
+        persist();
+        return "{\"joined\":true,\"teamName\":\"" + t.getTeamName() + "\",\"code\":\"" + t.getCode() + "\"}";
+    }
+
+    // ---------------- event participation payments ----------------
+
+    static final long PAYMENT_RESUBMIT_WINDOW_MS = 24L * 60 * 60 * 1000;
+
+    /** Participant marks their event fee as paid (with receipt reference). */
+    public String paymentMark(int bookingId, String email, String action, String note)
+            throws NotFoundException, InvalidInputException, NotParticipatingException {
+        Booking b = store.findBooking(bookingId);
+        if (!b.isPaymentRequired()) throw new InvalidInputException("This event does not require payment.");
+        Participation me = findParticipation(bookingId, email);
+        if (action.equals("cancelled")) {
+            me.setPaymentStatus("pending");
+            me.setPaymentNote("");
+            me.setPaymentRejectedAt(0);
+        } else {
+            if (me.getPaymentStatus().equals("paid")) throw new InvalidInputException("Your payment is already confirmed.");
+            if (me.getPaymentStatus().equals("rejected")) {
+                long rejectedAt = me.getPaymentRejectedAt();
+                if (rejectedAt > 0 && nowMs() - rejectedAt > PAYMENT_RESUBMIT_WINDOW_MS)
+                    throw new InvalidInputException("Your 24-hour re-submission window has passed. You have been removed from this event.");
+            }
+            if (note == null || note.trim().isEmpty()) throw new InvalidInputException("Please enter your payment reference (receipt number).");
+            me.setPaymentStatus("submitted");
+            me.setPaymentNote(note.trim());
+            me.setPaymentRejectedAt(0);
+        }
+        persist();
+        return "{\"paymentStatus\":\"" + me.getPaymentStatus() + "\"}";
+    }
+
+    /** Organizer confirms or rejects a participant's payment. */
+    public String paymentConfirm(int bookingId, String organizerEmail, String participantEmail, boolean confirm)
+            throws NotFoundException, InvalidInputException, NotParticipatingException {
+        Booking b = store.findBooking(bookingId);
+        if (organizerEmail == null || b.getRequesterEmail() == null
+                || !b.getRequesterEmail().equalsIgnoreCase(organizerEmail)) {
+            throw new InvalidInputException("Only the organizer can confirm payments.");
+        }
+        Participation target = findParticipation(bookingId, participantEmail);
+        if (!target.getPaymentStatus().equals("submitted"))
+            throw new InvalidInputException("This participant has not submitted a payment yet.");
+        if (confirm) {
+            target.setPaymentStatus("paid");
+            target.setPaymentRejectedAt(0);
+        } else {
+            target.setPaymentStatus("rejected");
+            target.setPaymentRejectedAt(nowMs());
+        }
+        persist();
+        return "{\"paymentStatus\":\"" + target.getPaymentStatus() + "\"}";
+    }
+
+    /** 24h rule: rejected payments past the deadline lose the seat. Called on every state read. */
+    public void sweepRejectedPayments() {
+        boolean changed = false;
+        for (int i = 0; i < store.getBookingCount(); i++) {
+            Booking b = store.getBookings()[i];
+            if (!b.isPaymentRequired()) continue;
+            for (int j = store.getParticipationCount() - 1; j >= 0; j--) {
+                Participation p = store.getParticipations()[j];
+                if (p.getBookingId() != b.getId() || !p.getPaymentStatus().equals("rejected")) continue;
+                long rejectedAt = p.getPaymentRejectedAt();
+                if (rejectedAt > 0 && nowMs() - rejectedAt > PAYMENT_RESUBMIT_WINDOW_MS) {
+                    store.removeParticipation(p.getEmail(), b.getId());
+                    changed = true;
+                }
+            }
+            // rent: rejected rent past 24h -> booking auto-rejected (slot freed)
+            if (b.isRentRequired() && b.getRentStatus().equals("rejected")
+                    && !b.getStatus().equals(Booking.REJECTED)) {
+                long rejectedAt = b.getRentRejectedAt();
+                if (rejectedAt > 0 && nowMs() - rejectedAt > PAYMENT_RESUBMIT_WINDOW_MS) {
+                    b.setStatus(Booking.REJECTED);
+                    changed = true;
+                }
+            }
+        }
+        if (changed) persist();
+    }
+
+    private Participation findParticipation(int bookingId, String email) throws NotParticipatingException {
+        for (int i = 0; i < store.getParticipationCount(); i++) {
+            Participation p = store.getParticipations()[i];
+            if (p.getBookingId() == bookingId && p.getEmail().equalsIgnoreCase(email)) return p;
+        }
+        throw new NotParticipatingException(email, "this event");
+    }
+    private long nowMs() { return System.currentTimeMillis(); }
+
+    // ---------------- venue rent payments ----------------
+
+    /** Renter (booking requester) submits their venue fee payment with receipt reference. */
+    public String rentMark(int bookingId, String email, String action, String note)
+            throws NotFoundException, InvalidInputException {
+        Booking b = store.findBooking(bookingId);
+        if (!b.isRentRequired()) throw new InvalidInputException("This venue does not require a rental payment.");
+        if (email == null || b.getRequesterEmail() == null || !b.getRequesterEmail().equalsIgnoreCase(email))
+            throw new InvalidInputException("Only the booking's requester can submit this payment.");
+        if (action.equals("cancelled")) {
+            b.setRentStatus("pending");
+            b.setRentNote("");
+            b.setRentReceipt("");
+            b.setRentRejectedAt(0);
+        } else {
+            if (b.getRentStatus().equals("paid")) throw new InvalidInputException("Your rental payment is already confirmed.");
+            if (b.getRentStatus().equals("rejected")) {
+                if (b.getRentAttempts() >= 2)
+                    throw new InvalidInputException("Your receipt was already rejected twice. This booking cannot be re-submitted.");
+                long rejectedAt = b.getRentRejectedAt();
+                if (rejectedAt > 0 && nowMs() - rejectedAt > PAYMENT_RESUBMIT_WINDOW_MS)
+                    throw new InvalidInputException("Your 24-hour re-submission window has passed. Your booking has been rejected.");
+            }
+            if (note == null || note.trim().isEmpty()) throw new InvalidInputException("Please enter your payment reference (receipt number).");
+            b.setRentAttempts(b.getRentAttempts() + 1);
+            b.setRentStatus("submitted");
+            b.setRentNote(note.trim());
+            b.setRentRejectedAt(0);
+        }
+        persist();
+        return "{\"rentStatus\":\"" + b.getRentStatus() + "\"}";
+    }
+
+    /** Admin accepts (auto-approves booking) or rejects (auto-rejects) the rent receipt. */
+    public String rentConfirm(int bookingId, boolean confirm) throws NotFoundException, InvalidInputException, RentUnpaidException {
+        Booking b = store.findBooking(bookingId);
+        if (!b.isRentRequired()) throw new InvalidInputException("This venue does not require a rental payment.");
+        if (!b.getRentStatus().equals("submitted"))
+            throw new RentUnpaidException(b.getEventName(), b.getRentFee());
+        if (confirm) {
+            b.setRentStatus("paid");
+            b.setRentRejectedAt(0);
+            if (!b.getStatus().equals(Booking.APPROVED)) {
+                b.setStatus(Booking.APPROVED);
+                store.addBroadcast(new Broadcast("NEW EVENT: \"" + b.getEventName() + "\" — " + b.getDate()
+                        + ", " + b.getSlot() + ". Open CampusEvent to participate!", nowMs(), b.getId()));
+            }
+        } else {
+            b.setRentStatus("rejected");
+            b.setRentRejectedAt(nowMs());
+            b.setStatus(Booking.REJECTED);
+        }
+        persist();
+        return "{\"rentStatus\":\"" + b.getRentStatus() + "\",\"bookingStatus\":\"" + b.getStatus() + "\"}";
+    }
+
+    /*
+
+    /** Receipt/poster image upload shared by event payments and rent payments. */
+    public String uploadImage(int bookingId, String dataUrl, String kind)
+            throws NotFoundException, InvalidInputException {
+        if (dataUrl == null || !dataUrl.startsWith("data:image/")) throw new InvalidInputException("Please upload an image file.");
+        String base64 = dataUrl.substring(dataUrl.indexOf(",") + 1);
+        if (base64.length() > 2_800_000) throw new InvalidInputException("Image too large (max ~2 MB).");
+        byte[] raw;
+        try {
+            raw = java.util.Base64.getDecoder().decode(base64);
+        } catch (IllegalArgumentException e) {
+            throw new InvalidInputException("Invalid image data.");
+        }
+        String ext = dataUrl.startsWith("data:image/png") ? "png"
+                   : dataUrl.startsWith("data:image/gif") ? "gif" : "jpg";
+        java.io.File dir = new java.io.File("web/uploads");
+        if (!dir.exists()) dir.mkdirs();
+        String filename = kind + "-" + bookingId + "-" + System.currentTimeMillis() + "." + ext;
+        try {
+            java.nio.file.Files.write(new java.io.File(dir, filename).toPath(), raw);
+        } catch (java.io.IOException e) {
+            throw new InvalidInputException("Could not save the image: " + e.getMessage());
+        }
+        return "uploads/" + filename;
+    }
+
+    // ---------------- cancel booking (organizer cancels a pending request) ----------------
+
+    public String cancelBooking(int bookingId, String requesterEmail)
+            throws NotFoundException, InvalidInputException {
+        Booking b = store.findBooking(bookingId);
+        if (requesterEmail == null || b.getRequesterEmail() == null
+                || !b.getRequesterEmail().equalsIgnoreCase(requesterEmail)) {
+            throw new InvalidInputException("Only the organizer who created this booking can cancel it.");
+        }
+        if (!b.getStatus().equals(Booking.PENDING)) throw new InvalidInputException("Only pending requests can be cancelled.");
+        b.setStatus(Booking.REJECTED);
+        persist();
+        return "{\"cancelled\":true}";
+    }
+
+    // ---------------- edit booking (organizer updates details) ----------------
+
+    public String updateBooking(int bookingId, String eventName, String activity,
+                                int paxLimit, String organizer, String contact, String reason,
+                                String requesterEmail)
+            throws NotFoundException, InvalidInputException {
+        Booking b = store.findBooking(bookingId);
+        if (b.getStatus().equals(Booking.REJECTED)) throw new InvalidInputException("Rejected bookings cannot be edited.");
+        if (requesterEmail == null || b.getRequesterEmail() == null
+                || !b.getRequesterEmail().equalsIgnoreCase(requesterEmail)) {
+            throw new InvalidInputException("Only the organizer who created this booking can edit it.");
+        }
+        if (eventName == null || eventName.trim().isEmpty()) throw new InvalidInputException("Event name is required.");
+        if (organizer == null || organizer.trim().isEmpty()) throw new InvalidInputException("Organizer is required.");
+        if (contact == null || contact.trim().isEmpty()) throw new InvalidInputException("Contact number is required.");
+        if (paxLimit < 1) throw new InvalidInputException("Participant limit must be at least 1.");
+        Venue v = store.findVenue(b.getVenueId());
+        if (paxLimit > v.getCapacity())
+            throw new InvalidInputException("Participant limit " + paxLimit + " exceeds capacity of " + v.getName() + ".");
+        int going = store.countParticipations(bookingId);
+        if (paxLimit < going)
+            throw new InvalidInputException("Participant limit can't be lower than the " + going + " students already joined.");
+        b.setEventDetails(eventName.trim(), activity, paxLimit, organizer.trim(), contact.trim(),
+                reason == null ? "" : reason.trim());
+        persist();
+        return bookingJson(b, requesterEmail, false);
+    }
+
+    // ---------------- AI chatbot (Gemini LLM + rule-based fallback) ----------------
+
+    static final String GEMINI_MODEL = "gemini-3.5-flash-lite";
+    static final String GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/" + GEMINI_MODEL + ":generateContent?key=";
+
+    static String geminiApiKey() {
+        String key = System.getenv("GEMINI_API_KEY");
+        if (key != null && !key.isBlank()) return key.trim();
+        java.io.File f = new java.io.File("gemini-key.txt");
+        try {
+            if (f.isFile()) {
+                String k = new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim();
+                if (!k.isEmpty()) return k;
+            }
+        } catch (java.io.IOException ignored) {}
+        return null;
+    }
+
+    /** Live venue database fed to the LLM as context (prompt engineering part 1). */
+    String venueContext() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("VENUE DATABASE (").append(store.getVenueCount()).append(" venues):\n");
+        for (int i = 0; i < store.getVenueCount(); i++) {
+            Venue v = store.getVenues()[i];
+            sb.append("- ").append(v.getName())
+              .append(" | capacity: ").append(v.getCapacity())
+              .append(" | facilities: ").append(v.getFacilities())
+              .append(" | suitable for: ");
+            for (int j = 0; j < v.getActivityCount(); j++) {
+                sb.append(v.getActivities()[j]);
+                if (j < v.getActivityCount() - 1) sb.append(", ");
+            }
+            sb.append("\n");
+        }
+        sb.append("TIME SLOTS: ");
+        for (int i = 0; i < TIME_SLOTS.length; i++) {
+            sb.append(TIME_SLOTS[i]);
+            if (i < TIME_SLOTS.length - 1) sb.append(", ");
+        }
+        sb.append("\n");
+        return sb.toString();
+    }
+
+    /** System instructions (prompt engineering part 2). */
+    String systemPrompt() {
+        return "You are the CampusEvent assistant for Universiti Malaya's venue booking system. "
+             + "You help students find suitable venues and understand how to book them. "
+             + "Answer ONLY from the venue data provided below - never invent venues, capacities or facilities. "
+             + "If the answer is not in the data, say so honestly and suggest what the student can do instead. "
+             + "Keep answers short (max ~150 words), friendly, and use a bullet list when recommending venues. "
+             + "Recommend the smallest venue that fits the requested headcount. "
+             + "Tell students to book via the Venues tab (click a venue, pick a free time slot). "
+             + "Reply in the language the student uses (English or Bahasa Melayu).\n\n"
+             + venueContext();
+    }
+
+    /** Call the Gemini REST API; returns null on no-key/network error (caller falls back). */
+    String callGemini(String question, String history) {
+        String key = geminiApiKey();
+        if (key == null) return null;
+        String contents = "[{\"role\":\"user\",\"parts\":[{\"text\":" + Json.str(question) + "}]}]";
+        if (history != null && !history.isBlank()) {
+            String[] turns = history.split("\u001F", -1);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i + 1 < turns.length; i += 2) {
+                sb.append("{\"role\":\"user\",\"parts\":[{\"text\":").append(Json.str(turns[i])).append("}]},")
+                  .append("{\"role\":\"model\",\"parts\":[{\"text\":").append(Json.str(turns[i + 1])).append("}]},");
+            }
+            String hist = sb.toString();
+            if (hist.endsWith(",")) hist = hist.substring(0, hist.length() - 1);
+            if (!hist.isEmpty()) contents = "[" + hist + ",{\"role\":\"user\",\"parts\":[{\"text\":" + Json.str(question) + "}]}]";
+        }
+        String requestBody = "{\"system_instruction\":{\"parts\":[{\"text\":" + Json.str(systemPrompt()) + "}]},\"contents\":" + contents + "}";
+        try {
+            java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                    .connectTimeout(java.time.Duration.ofSeconds(10)).build();
+            java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create(GEMINI_URL + key))
+                    .header("Content-Type", "application/json")
+                    .timeout(java.time.Duration.ofSeconds(25))
+                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(requestBody, java.nio.charset.StandardCharsets.UTF_8))
+                    .build();
+            java.net.http.HttpResponse<String> resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() != 200) return null;
+            String body = resp.body();
+            int ti = body.indexOf("\"text\":");
+            if (ti < 0) return null;
+            int qs = body.indexOf('"', ti + 7);
+            StringBuilder sb = new StringBuilder();
+            for (int i = qs + 1; i < body.length(); i++) {
+                char c = body.charAt(i);
+                if (c == '\\') { i++; continue; }
+                if (c == '"') break;
+                sb.append(c);
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** AI chatbot entry: Gemini first; rule-based fallback when no key/network. */
+    public String chatbot(String question, String history, String email) throws InvalidInputException, NotFoundException {
+        if (question == null || question.trim().isEmpty()) throw new InvalidInputException("Question cannot be empty.");
+        findUser(email);
+        String answer = callGemini(question.trim(), history);
+        if (answer != null && !answer.isBlank()) {
+            return "{\"source\":\"gemini\",\"answer\":" + Json.str(answer) + "}";
+        }
+        return "{\"source\":\"fallback\",\"answer\":" + Json.str(ruleFallback(question)) + "}";
+    }
+
+    /** Keyword-based fallback answer using the venue database. */
+    String ruleFallback(String question) {
+        String q = question.toLowerCase();
+        int hc = 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d{2,4}").matcher(q);
+        if (m.find()) hc = Integer.parseInt(m.group());
+        String activity = "";
+        for (int i = 0; i < ACTIVITY_TYPES.length; i++) {
+            String key = ACTIVITY_TYPES[i].split(" / ")[0].toLowerCase();
+            if (q.contains(key)) { activity = ACTIVITY_TYPES[i]; break; }
+        }
+        if (hc > 0 || !activity.isEmpty()) {
+            StringBuilder sb = new StringBuilder("Based on our venue database, here are suggestions:\n");
+            String date = "", slot = "";
+            java.util.regex.Matcher dm = java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}").matcher(question);
+            if (dm.find()) date = dm.group();
+            for (int i = 0; i < TIME_SLOTS.length; i++) {
+                if (q.contains(TIME_SLOTS[i].substring(0, 5))) { slot = TIME_SLOTS[i]; break; }
+            }
+            try {
+                String json = recommend(activity.isEmpty() ? ACTIVITY_TYPES[0] : activity, hc > 0 ? hc : 1, date, slot);
+                int idx = 0;
+                while ((idx = json.indexOf("\"name\":\"", idx)) >= 0) {
+                    int s = idx + 8, e = json.indexOf('"', s);
+                    sb.append("- ").append(json, s, e).append("\n");
+                    idx = e;
+                }
+                sb.append("Book via the Venues tab: click a venue, pick a free time slot.");
+            } catch (Exception e) {
+                sb.append("Tell me your headcount and activity type for better suggestions.");
+            }
+            return sb.toString();
+        }
+        return "I can help you find venues! Try asking like: 'where can I hold a 100-person workshop on 2026-12-10?' "
+             + "You can also browse venues in the Venues tab.";
+    }
+
+    // ---------------- recommendations (the "AI feature") ----------------
+
+    /**
+     * AI feature: rule-based recommendation engine.
+     * Scores every venue out of 100 based on activity suitability (40),
+     * capacity fit (35), and free schedule on the requested date/slot (25),
+     * then returns a ranked list with human-readable reasons — the same
+     * logic the web frontend used, now implemented in Java.
+     */
+    public String recommend(String activity, int headcount, String date, String slot) throws InvalidInputException {
+        if (headcount <= 0) throw new InvalidInputException("Please enter the number of students.");
+
+        // parallel plain arrays for scoring
+        int[] scores = new int[DataStore.MAX];
+        int count = store.getVenueCount();
+        String[] reasons = new String[DataStore.MAX];
+        Venue[] considered = new Venue[DataStore.MAX];
+        int n = 0;
+
+        for (int i = 0; i < count; i++) {
+            Venue v = store.getVenues()[i];
+            int score = 0;
+            StringBuilder why = new StringBuilder();
+
+            if (v.supportsActivity(activity)) {
+                score += 40;
+                why.append("Suitable for ").append(activity);
+            } else {
+                why.append("Not typically used for ").append(activity);
+            }
+            why.append("; ");
+
+            if (v.getCapacity() >= headcount && v.getCapacity() <= headcount * 2) {
+                score += 35;
+                why.append("Capacity ").append(v.getCapacity()).append(" fits ").append(headcount).append(" students well");
+            } else if (v.getCapacity() >= headcount) {
+                score += 15;
+                why.append("Capacity ").append(v.getCapacity()).append(" is enough but large");
+            } else {
+                score -= 200; // too small -> filtered out below
+                why.append("Too small (capacity ").append(v.getCapacity()).append(" < ").append(headcount).append(")");
+            }
+            why.append("; ");
+
+            boolean busy = false;
+            for (int j = 0; j < store.getBookingCount(); j++) {
+                Booking b = store.getBookings()[j];
+                if (b.getVenueId() == v.getId() && b.getDate().equals(date)
+                        && (slot == null || slot.isEmpty() || b.getSlot().equals(slot))
+                        && !b.getStatus().equals(Booking.REJECTED)) {
+                    busy = true; break;
+                }
+            }
+            if (!busy) {
+                score += 25;
+                why.append(slot == null || slot.isEmpty() ? "Whole day is free on " + date : slot + " is free on " + date);
+            } else {
+                why.append("Already booked on " + date);
+            }
+
+            if (score > 0) {           // filter impossible venues
+                scores[n] = score;
+                reasons[n] = why.toString();
+                considered[n] = v;
+                n++;
+            }
+        }
+
+        // selection sort by score descending (arrays + counters only)
+        for (int i = 0; i < n - 1; i++) {
+            int best = i;
+            for (int j = i + 1; j < n; j++) if (scores[j] > scores[best]) best = j;
+            int ts = scores[i]; scores[i] = scores[best]; scores[best] = ts;
+            String tr = reasons[i]; reasons[i] = reasons[best]; reasons[best] = tr;
+            Venue tv = considered[i]; considered[i] = considered[best]; considered[best] = tv;
+        }
+
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < n; i++) {
+            if (i > 0) sb.append(",");
+            sb.append("{\"id\":").append(considered[i].getId())
+              .append(",\"name\":").append(Json.str(considered[i].getName()))
+              .append(",\"capacity\":").append(considered[i].getCapacity())
+              .append(",\"facilities\":").append(Json.str(considered[i].getFacilities()))
+              .append(",\"score\":").append(scores[i])
+              .append(",\"reason\":").append(Json.str(reasons[i]))
+              .append("}");
+        }
+        sb.append("]");
+        return sb.toString();
+    }
+
+    // ---------------- JSON of the whole state for the frontend ----------------
+
+    /** Viewer email: chat is PRIVATE — only the booking's requester and staff can see it. */
+    public String bookingJson(Booking b, String viewerEmail, boolean viewerIsStaff) {
+        StringBuilder chats = new StringBuilder("[");
+        boolean allowed = viewerEmail != null && (
+            (b.getRequesterEmail() != null && b.getRequesterEmail().equalsIgnoreCase(viewerEmail))
+            || viewerIsStaff);
+        if (allowed) {
+            boolean first = true;
+            for (int i = 0; i < store.getChatCount(); i++) {
+                ChatMessage c = store.getChats()[i];
+                if (c.getBookingId() != b.getId()) continue;
+                if (!first) chats.append(",");
+                chats.append("{\"from\":").append(Json.str(c.getFrom()))
+                     .append(",\"text\":").append(Json.str(c.getText()))
+                     .append(",\"at\":").append(c.getAt()).append("}");
+                first = false;
+            }
+        }
+        chats.append("]");
+        int going = store.countParticipations(b.getId());
+        StringBuilder parts = new StringBuilder("[");
+        boolean fp = true;
+        for (int i = 0; i < store.getParticipationCount(); i++) {
+            Participation p = store.getParticipations()[i];
+            if (p.getBookingId() != b.getId()) continue;
+            if (!fp) parts.append(",");
+            parts.append("{\"email\":").append(Json.str(p.getEmail()))
+                 .append(",\"name\":").append(Json.str(p.getName()))
+                 .append(",\"course\":").append(Json.str(p.getCourse()))
+                 .append(",\"paymentStatus\":").append(Json.str(p.getPaymentStatus()))
+                 .append(",\"paymentNote\":").append(Json.str(p.getPaymentNote()))
+                 .append(",\"receipt\":").append(Json.str(p.getReceipt())).append("}");
+            fp = false;
+        }
+        parts.append("]");
+        // pending leave requests for organizer inbox
+        StringBuilder leaves = new StringBuilder("[");
+        boolean fl = true;
+        for (int i = 0; i < store.getLeaveRequestCount(); i++) {
+            LeaveRequest r = store.getLeaveRequests()[i];
+            if (r.getBookingId() != b.getId() || !r.getStatus().equals(LeaveRequest.PENDING)) continue;
+            if (!fl) leaves.append(",");
+            leaves.append("{\"id\":").append(r.getId())
+                  .append(",\"name\":").append(Json.str(r.getName()))
+                  .append(",\"reason\":").append(Json.str(r.getReason())).append("}");
+            fl = false;
+        }
+        leaves.append("]");
+
+        // teams for team events
+        StringBuilder teamSb = new StringBuilder("[");
+        boolean fteam = true;
+        for (int i = 0; i < store.getTeamCount(); i++) {
+            Team t = store.getTeams()[i];
+            if (t.getBookingId() != b.getId()) continue;
+            if (!fteam) teamSb.append(",");
+            int members = store.countTeamMembers(t.getId());
+            teamSb.append("{\"id\":").append(t.getId())
+                  .append(",\"name\":").append(Json.str(t.getTeamName()))
+                  .append(",\"code\":").append(Json.str(t.getCode()))
+                  .append(",\"captain\":").append(Json.str(t.getCaptainName()))
+                  .append(",\"max\":").append(t.getMaxSize())
+                  .append(",\"members\":").append(members)
+                  .append(",\"roster\":[");
+            boolean fm = true;
+            for (int j = 0; j < store.getTeamMemberCount(); j++) {
+                Participation tm = store.getTeamMembers()[j];
+                if (tm.getBookingId() != -t.getId()) continue;
+                if (!fm) teamSb.append(",");
+                teamSb.append("{\"name\":").append(Json.str(tm.getName()))
+                      .append(",\"course\":").append(Json.str(tm.getCourse())).append("}");
+                fm = false;
+            }
+            teamSb.append("]}");
+            fteam = false;
+        }
+        teamSb.append("]");
+
+        return "{\"id\":" + b.getId()
+            + ",\"venueId\":" + b.getVenueId()
+            + ",\"date\":" + Json.str(b.getDate())
+            + ",\"slot\":" + Json.str(b.getSlot())
+            + ",\"eventName\":" + Json.str(b.getEventName())
+            + ",\"activity\":" + Json.str(b.getActivity())
+            + ",\"headcount\":" + b.getHeadcount()
+            + ",\"paxLimit\":" + b.getPaxLimit()
+            + ",\"organizer\":" + Json.str(b.getOrganizer())
+            + ",\"contact\":" + Json.str(b.getContact())
+            + ",\"requesterEmail\":" + Json.str(b.getRequesterEmail())
+            + ",\"reason\":" + Json.str(b.getReason())
+            + ",\"status\":" + Json.str(b.getStatus())
+            + ",\"createdAt\":" + b.getCreatedAt()
+            + ",\"poster\":" + Json.str(b.getPoster())
+            + ",\"paymentRequired\":" + Json.bool(b.isPaymentRequired())
+            + ",\"fee\":" + b.getFee()
+            + ",\"paymentInfo\":" + Json.str(b.getPaymentInfo())
+            + ",\"rentRequired\":" + Json.bool(b.isRentRequired())
+            + ",\"rentFee\":" + b.getRentFee()
+            + ",\"rentInfo\":" + Json.str(b.getRentInfo())
+            + ",\"rentStatus\":" + Json.str(b.getRentStatus())
+            + ",\"rentNote\":" + Json.str(b.getRentNote())
+            + ",\"rentReceipt\":" + Json.str(b.getRentReceipt())
+            + ",\"going\":" + going
+            + ",\"teamEvent\":" + Json.bool(b.isTeamEvent())
+            + ",\"teamSize\":" + b.getTeamSize()
+            + ",\"teams\":" + teamSb
+            + ",\"chat\":" + chats
+            + ",\"participants\":" + parts
+            + ",\"leaveRequests\":" + leaves
+            + "}";
+    }
+
+    public String fullStateJson(String viewerEmail, boolean viewerIsStaff) {
+        StringBuilder sb = new StringBuilder("{");
+        // venues
+        sb.append("\"venues\":[");
+        for (int i = 0; i < store.getVenueCount(); i++) {
+            Venue v = store.getVenues()[i];
+            if (i > 0) sb.append(",");
+            sb.append("{\"id\":").append(v.getId())
+              .append(",\"name\":").append(Json.str(v.getName()))
+              .append(",\"capacity\":").append(v.getCapacity())
+              .append(",\"facilities\":").append(Json.str(v.getFacilities()))
+              .append(",\"activities\":").append(jsonArray(v.getActivities(), v.getActivityCount()))
+              .append("}");
+        }
+        sb.append("]");
+        // bookings (chat filtered per viewer for privacy)
+        sb.append(",\"bookings\":[");
+        for (int i = 0; i < store.getBookingCount(); i++) {
+            if (i > 0) sb.append(",");
+            sb.append(bookingJson(store.getBookings()[i], viewerEmail, viewerIsStaff));
+        }
+        sb.append("]");
+        // broadcasts
+        sb.append(",\"broadcasts\":[");
+        for (int i = 0; i < store.getBroadcastCount(); i++) {
+            Broadcast b = store.getBroadcasts()[i];
+            if (i > 0) sb.append(",");
+            sb.append("{\"text\":").append(Json.str(b.getText())).append(",\"at\":").append(b.getAt()).append("}");
+        }
+        sb.append("]");
+        sb.append("}");
+        return sb.toString();
+    }
+
+    private String jsonArray(String[] arr, int count) {
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < count; i++) {
+            if (i > 0) sb.append(",");
+            sb.append(Json.str(arr[i]));
+        }
+        sb.append("]");
+        return sb.toString();
+    }
+}
+
+
+    // ====================================================
+    // HTTP SERVER (serves web/ + JSON API)
+    // ====================================================
+
+    // Server
+
+    /**
+ * The Java backend entry point.
+ * Serves the HTML/JS frontend (any frontend is allowed by FOP rules)
+ * and a small JSON API. ALL processing happens in the Java classes above —
+ * the frontend is only a screen layer.
+ */
+public static class Server {
+
+    static DataStore store = new DataStore();
+    static FileManager files;
+    static CampusEventService service;
+    public static void main(String[] args) throws Exception {
+        int port = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
+        String dataPath = args.length > 1 ? args[1] : "data/campusevent.txt";
+
+        files = new FileManager(dataPath);
+        java.io.File dataFile = new java.io.File(dataPath);
+        if (dataFile.exists()) {
+            files.load(store);              // reload saved state (FOP file I/O rule)
+        } else {
+            files.createSeedIfMissing(store); // first run: seed and save to the txt file
+        }
+        service = new CampusEventService(store, files);
+        System.out.println("[Backend] Loaded " + store.getVenueCount() + " venues, "
+                + store.getBookingCount() + " bookings from " + dataPath);
+
+        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
+
+        // ---- API (all logic in Java) ----
+        route(server, "/api/state", ex -> {
+            // enforce the 24h payment re-submission deadline (frees expired seats)
+            service.sweepRejectedPayments();
+            // viewer identity decides which private chats are visible (requester or staff)
+            String q = ex.getRequestURI().getQuery();
+            String email = queryParam(q, "email");
+            String role = queryParam(q, "role");
+            boolean isStaff = "ADMIN".equalsIgnoreCase(role);
+            return service.fullStateJson(email, isStaff);
+        });
+        route(server, "/api/login", ex -> {
+            String b = bodyOf(ex);
+            return service.login(field(b, "email"));
+        });
+        route(server, "/api/signup", ex -> {
+            String b = bodyOf(ex);
+            return service.signup(field(b, "email"), field(b, "name"), field(b, "course"),
+                    field(b, "matricNo"), field(b, "contact"));
+        });
+        route(server, "/api/team/set", ex -> {
+            String b = bodyOf(ex);
+            return service.setTeamEvent((int) num(field(b, "bookingId")),
+                    (int) num(field(b, "teamSize")), field(b, "email"));
+        });
+        route(server, "/api/team/create", ex -> {
+            String b = bodyOf(ex);
+            return service.createTeam((int) num(field(b, "bookingId")),
+                    field(b, "email"), field(b, "name"), field(b, "course"), field(b, "teamName"));
+        });
+        route(server, "/api/team/join", ex -> {
+            String b = bodyOf(ex);
+            return service.joinTeam((int) num(field(b, "bookingId")),
+                    field(b, "email"), field(b, "name"), field(b, "course"), field(b, "code"));
+        });
+        route(server, "/api/payment/mark", ex -> {
+            String b = bodyOf(ex);
+            return service.paymentMark((int) num(field(b, "bookingId")),
+                    field(b, "email"), field(b, "action"), field(b, "note"));
+        });
+        route(server, "/api/payment/confirm", ex -> {
+            String b = bodyOf(ex);
+            return service.paymentConfirm((int) num(field(b, "bookingId")),
+                    field(b, "organizerEmail"), field(b, "participantEmail"), bool(field(b, "confirm")));
+        });
+        route(server, "/api/rent/mark", ex -> {
+            String b = bodyOf(ex);
+            return service.rentMark((int) num(field(b, "bookingId")),
+                    field(b, "email"), field(b, "action"), field(b, "note"));
+        });
+        route(server, "/api/rent/confirm", ex -> {
+            String b = bodyOf(ex);
+            return service.rentConfirm((int) num(field(b, "bookingId")), bool(field(b, "confirm")));
+        });
+        route(server, "/api/upload-image", ex -> {
+            String b = bodyOf(ex);
+            String path = service.uploadImage((int) num(field(b, "bookingId")),
+                    field(b, "data"), field(b, "kind"));
+            store.findBooking((int) num(field(b, "bookingId")));
+            // attach receipts to participants or rent to booking depending on kind
+            if (field(b, "kind").equals("receipt")) {
+                Participation target = null;
+                for (int i = 0; i < store.getParticipationCount(); i++) {
+                    Participation pp = store.getParticipations()[i];
+                    if (pp.getBookingId() == (int) num(field(b, "bookingId"))
+                            && pp.getEmail().equalsIgnoreCase(field(b, "email"))) target = pp;
+                }
+                if (target != null) target.setReceipt(path);
+            } else if (field(b, "kind").equals("rent")) {
+                store.findBooking((int) num(field(b, "bookingId"))).setRentReceipt(path);
+            } else {
+                store.findBooking((int) num(field(b, "bookingId"))).setPoster(path);
+            }
+            files.save(store);
+            return "{\"path\":\"" + path + "\"}";
+        });
+        route(server, "/api/bookings/cancel", ex -> {
+            String b = bodyOf(ex);
+            return service.cancelBooking((int) num(field(b, "id")), field(b, "requesterEmail"));
+        });
+        route(server, "/api/bookings/update", ex -> {
+            String b = bodyOf(ex);
+            return service.updateBooking((int) num(field(b, "id")),
+                    field(b, "eventName"), field(b, "activity"), (int) num(field(b, "paxLimit")),
+                    field(b, "organizer"), field(b, "contact"), field(b, "reason"),
+                    field(b, "requesterEmail"));
+        });
+        route(server, "/api/chatbot", ex -> {
+            String b = bodyOf(ex);
+            return service.chatbot(field(b, "question"), field(b, "history"), field(b, "email"));
+        });
+        route(server, "/api/profile/me", ex -> {
+            String b = bodyOf(ex);
+            return service.myProfile(field(b, "email"));
+        });
+        route(server, "/api/profile/update", ex -> {
+            String b = bodyOf(ex);
+            return service.updateProfile(field(b, "email"), field(b, "name"),
+                    field(b, "matricNo"), field(b, "contact"), field(b, "course"));
+        });
+        route(server, "/api/bookings/create", ex -> {
+            String b = bodyOf(ex);
+            return service.createBooking(
+                    (int) num(field(b, "venueId")),
+                    field(b, "date"),
+                    field(b, "slot"),
+                    field(b, "eventName"),
+                    field(b, "activity"),
+                    (int) num(field(b, "headcount")),
+                    (int) num(field(b, "paxLimit")),
+                    field(b, "organizer"),
+                    field(b, "contact"),
+                    field(b, "requesterEmail"),
+                    field(b, "reason"),
+                    truthy(field(b, "teamEvent")),
+                    (int) num(field(b, "teamSize")),
+                    truthy(field(b, "paymentRequired")),
+                    num(field(b, "fee")),
+                    field(b, "paymentInfo"));
+        });
+        route(server, "/api/bookings/decide", ex -> {
+            String b = bodyOf(ex);
+            return service.decideBooking((int) num(field(b, "id")), bool(field(b, "approve")));
+        });
+        route(server, "/api/join", ex -> {
+            String b = bodyOf(ex);
+            return service.join((int) num(field(b, "bookingId")),
+                    field(b, "email"), field(b, "name"), field(b, "course"));
+        });
+        route(server, "/api/leave/request", ex -> {
+            String b = bodyOf(ex);
+            return service.requestLeave((int) num(field(b, "bookingId")),
+                    field(b, "email"), field(b, "reason"));
+        });
+        route(server, "/api/leave/decide", ex -> {
+            String b = bodyOf(ex);
+            return service.decideLeave((int) num(field(b, "id")), bool(field(b, "approve")));
+        });
+        route(server, "/api/recommend", ex -> {
+            String b = bodyOf(ex);
+            return service.recommend(field(b, "activity"),
+                    (int) num(field(b, "headcount")),
+                    field(b, "date"),
+                    field(b, "slot"));
+        });
+        route(server, "/api/chat", ex -> {
+            String b = bodyOf(ex);
+            store.addChat(new ChatMessage((int) num(field(b, "bookingId")),
+                    field(b, "from"), field(b, "text"), System.currentTimeMillis()));
+            files.save(store);
+            return "{\"sent\":true}";
+        });
+        route(server, "/api/venues/add", ex -> {
+            String b = bodyOf(ex);
+            String actsRaw = field(b, "activities");
+            String[] acts = actsRaw.isEmpty() ? new String[0] : actsRaw.split("\\|");
+            return service.addVenue(field(b, "name"),
+                    (int) num(field(b, "capacity")),
+                    field(b, "facilities"), acts);
+        });
+
+        // ---- event poster upload: organizer attaches a picture to a booking ----
+        server.createContext("/api/upload-poster", ex -> {
+            try {
+                String body = bodyOf(ex);
+                // body format: bookingId=1&data=data:image/png;base64,....
+                int bookingId = (int) num(field(body, "bookingId"));
+                String data = field(body, "data");
+                if (!data.startsWith("data:image/")) throw new InvalidInputException("Please upload an image file.");
+                String base64 = data.substring(data.indexOf(",") + 1);
+                // size limit ~2 MB
+                if (base64.length() > 2_800_000) throw new InvalidInputException("Image too large (max ~2 MB).");
+                byte[] bytes = java.util.Base64.getDecoder().decode(base64);
+                String ext = data.startsWith("data:image/png") ? "png"
+                           : data.startsWith("data:image/gif") ? "gif" : "jpg";
+                java.io.File dir = new File("web/uploads");
+                if (!dir.exists()) dir.mkdirs();
+                String filename = "poster-" + bookingId + "-" + System.currentTimeMillis() + "." + ext;
+                Files.write(new File(dir, filename).toPath(), bytes);
+                // remember the URL on the booking (file format extended with poster field)
+                Booking b = store.findBooking(bookingId);
+                b.setPoster("uploads/" + filename);
+                files.save(store);
+                sendJson(ex, "{\"poster\":\"" + b.getPoster() + "\"}");
+            } catch (CampusEventException e) {
+                sendJson(ex, "{\"error\":" + Json.str(e.getMessage()) + "}", 400);
+            } catch (Exception e) {
+                sendJson(ex, "{\"error\":" + Json.str("Upload failed: " + e.getMessage()) + "}", 500);
+            }
+        });
+
+        // ---- uploads served as static files ----
+        server.createContext("/uploads/", new StaticHandler("web"));
+
+        // ---- static frontend ----
+        server.createContext("/", new StaticHandler());
+
+        server.start();
+        System.out.println("[Backend] CampusEvent Java backend running at http://localhost:" + port);
+        System.out.println("[Backend] Open that address in your browser. Data file: " + dataPath);
+    }
+
+    /** Registers a POST API route: reads the body, runs the Java logic, sends JSON (or a JSON error). */
+    static void route(HttpServer server, String path, ApiCall call) {
+        server.createContext(path, ex -> handlePost(ex, call));
+    }
+
+    static String bodyOf(HttpExchange ex) throws IOException {
+        return new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+    }
+
+    // ---------- helpers ----------
+
+    interface ApiCall { String run(HttpExchange ex) throws Exception; }
+
+    /** Runs an API call, catching every exception and returning a JSON error. */
+    static void handlePost(HttpExchange ex, ApiCall call) throws IOException {
+        String resp;
+        int code = 200;
+        try {
+            resp = call.run(ex);
+        } catch (CampusEventException e) {
+            // custom exceptions -> JSON error the frontend shows as a toast
+            resp = "{\"error\":" + Json.str(e.getMessage()) + "}";
+            code = 400;
+        } catch (Exception e) {
+            resp = "{\"error\":" + Json.str("Server error: " + e.getMessage()) + "}";
+            code = 500;
+        }
+        sendJson(ex, resp, code);
+    }
+
+    static void sendJson(HttpExchange ex, String json) throws IOException {
+        sendJson(ex, json, 200);
+    }
+
+    static void sendJson(HttpExchange ex, String json, int code) throws IOException {
+        byte[] out = json.getBytes(StandardCharsets.UTF_8);
+        ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        ex.sendResponseHeaders(code, out.length);
+        try (OutputStream os = ex.getResponseBody()) { os.write(out); }
+    }
+
+    /** Extremely small body parser for flat "key=value&..." bodies (no libraries). */
+    static String queryParam(String query, String key) {
+        if (query == null) return "";
+        for (String p : query.split("&")) {
+            int eq = p.indexOf('=');
+            if (eq < 0) continue;
+            if (urlDecode(p.substring(0, eq)).equals(key)) return urlDecode(p.substring(eq + 1));
+        }
+        return "";
+    }
+
+    static String field(String body, String key) {
+        if (body == null) return "";
+        // values are URL-encoded by the frontend; keys sorted isn't required
+        String[] pairs = body.split("&");
+        for (String p : pairs) {
+            int eq = p.indexOf('=');
+            if (eq < 0) continue;
+            String k = urlDecode(p.substring(0, eq));
+            if (k.equals(key)) return urlDecode(p.substring(eq + 1));
+        }
+        return "";
+    }
+
+    static double num(String s) {
+        try { return Double.parseDouble(s); } catch (Exception e) { return 0; }
+    }
+
+    static boolean bool(String s) { return "true".equalsIgnoreCase(s); }
+    static boolean truthy(String s) { return s != null && s.toLowerCase().matches("true|1|yes"); }
+
+    static String urlDecode(String s) {
+        try { return java.net.URLDecoder.decode(s, StandardCharsets.UTF_8); }
+        catch (Exception e) { return s; }
+    }
+
+    /** Serves index.html, sw.js, manifest.json, icon and uploaded posters with no-cache. */
+    static class StaticHandler implements HttpHandler {
+        private final File baseDir;
+        StaticHandler() { this.baseDir = new File("web"); }
+        StaticHandler(String base) { this.baseDir = new File(base); }
+        public void handle(HttpExchange ex) throws IOException {
+            String path = ex.getRequestURI().getPath();
+            if (path.equals("/") || path.isEmpty()) path = "/index.html";
+            // strip leading slash so File(baseDir, path) stays inside the base folder
+            while (path.startsWith("/")) path = path.substring(1);
+            File f = new File(baseDir, path);
+            if (!f.exists() || f.isDirectory()) {
+                byte[] msg = "Not found".getBytes(StandardCharsets.UTF_8);
+                ex.sendResponseHeaders(404, msg.length);
+                try (OutputStream os = ex.getResponseBody()) { os.write(msg); }
+                return;
+            }
+            String name = f.getName().toLowerCase();
+            String type = name.endsWith(".html") ? "text/html; charset=utf-8"
+                        : name.endsWith(".js")   ? "application/javascript; charset=utf-8"
+                        : name.endsWith(".json") ? "application/json; charset=utf-8"
+                        : name.endsWith(".svg")  ? "image/svg+xml"
+                        : name.endsWith(".png")  ? "image/png"
+                        : name.endsWith(".jpg") || name.endsWith(".jpeg") ? "image/jpeg"
+                        : name.endsWith(".gif")  ? "image/gif"
+                        : "application/octet-stream";
+            byte[] out = Files.readAllBytes(f.toPath());
+            ex.getResponseHeaders().set("Content-Type", type);
+            ex.getResponseHeaders().set("Cache-Control", "no-store"); // always fresh frontend
+            ex.sendResponseHeaders(200, out.length);
+            try (OutputStream os = ex.getResponseBody()) { os.write(out); }
+        }
+    }
+}
+
+
+    // #### END OF CAMPUSEVENT ####
+}
