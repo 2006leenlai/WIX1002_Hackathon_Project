@@ -2545,6 +2545,28 @@ public static class Server {
                 return "{\"error\":" + Json.str("Update failed: " + e.getMessage()) + "}";
             }
         });
+        route(server, "/api/payment/receipt", ex -> {
+            String b = bodyOf(ex);
+            // participant uploads their payment receipt image
+            String path = service.uploadImage((int) num(field(b, "bookingId")), field(b, "data"), "payment");
+            Participation target = null;
+            for (int i = 0; i < store.getParticipationCount(); i++) {
+                Participation pp = store.getParticipations()[i];
+                if (pp.getBookingId() == (int) num(field(b, "bookingId"))
+                        && pp.getEmail().equalsIgnoreCase(field(b, "email"))) target = pp;
+            }
+            if (target != null) target.setReceipt(path);
+            files.save(store);
+            return "{\"receipt\":\"" + path + "\"}";
+        });
+        route(server, "/api/rent/receipt", ex -> {
+            String b = bodyOf(ex);
+            // renter uploads their venue rental receipt image
+            String path = service.uploadImage((int) num(field(b, "bookingId")), field(b, "data"), "rent");
+            store.findBooking((int) num(field(b, "bookingId"))).setRentReceipt(path);
+            files.save(store);
+            return "{\"receipt\":\"" + path + "\"}";
+        });
         route(server, "/api/payment/mark", ex -> {
             String b = bodyOf(ex);
             return service.paymentMark((int) num(field(b, "bookingId")),

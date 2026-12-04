@@ -2,6 +2,10 @@ ADMIN,admin@um.edu.my,System Admin,STA001,03-7967 5000
 ADMIN,staff@um.edu.my,Admin,S1,03-1111111
 STUDENT,org@siswa.um.edu.my,Org,260001,010-1111111,,
 STUDENT,p1@siswa.um.edu.my,P1,1,010-1111111,IT,
+STUDENT,aitest@siswa.um.edu.my,AI Tester,28000001,010-9997777,CS,
+STUDENT,payorg@siswa.um.edu.my,Pay Org,1,010-1111111,,
+STUDENT,paystu@siswa.um.edu.my,Pay Stu,2,010-2222222,,
+ADMIN,admin1@um.edu.my,Admin 1,9,03-9999999
 VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting; dual projectors; LED wall,Concert / Performance|Ceremony|Lecture / Seminar|Exam,,false,0.0,
 VENUE,2,Perdanasiswa Auditorium,500,PA system; A/V equipment; projector,Concert / Performance|Ceremony|Lecture / Seminar,,false,0.0,
 VENUE,3,Perdanasiswa Lecture Hall,150,projector; PA system; AC,Lecture / Seminar|Exam|Workshop,,false,0.0,
@@ -19,8 +23,14 @@ VENUE,14,Rumah Universiti,120,seminar space; catering available,Ceremony|Club Me
 VENUE,15,Faculty of Creative Arts Theatre,180,stage; lighting; sound system,Concert / Performance|Ceremony|Lecture / Seminar,,false,0.0,
 BOOKING,1,5,2026-12-05,10:00-12:00,Rent Flow Test,Club Meeting,20,20,Org,010-1111111,org@siswa.um.edu.my,rent,Approved,1796397220207,uploads/poster-1-1796397262381.png,false,0,false,0.0,,true,50.0,Pay to UM account,paid,RENT88,,0,1
 BOOKING,2,6,2026-12-06,10:00-12:00,TeamTest,Workshop,6,6,Org,010-1111111,org@siswa.um.edu.my,t,Approved,1796397299155,,true,3,false,0.0,,false,0.0,,,,,0,0
+BOOKING,3,2,2026-12-06,10:00-12:00,Paid Event,Workshop,5,5,Pay Org,010-1111111,payorg@siswa.um.edu.my,t,Pending,1796402122386,,false,0,true,20.0,Pay XYZ,false,0.0,,,,,0,0
+BOOKING,4,3,2026-12-10,10:00-12:00,PayTest2,Workshop,5,5,Org,010-1111111,payorg@siswa.um.edu.my,t,Approved,1796402176234,,false,0,true,20.0,XYZ,false,0.0,,,,,0,0
 PARTICIPATION,p1@siswa.um.edu.my,2,P1,IT,1796397299285,false,,,,0,TEAM-3C47
+PARTICIPATION,paystu@siswa.um.edu.my,1,Pay Stu,CS,1796402122466,false,,,uploads/payment-1-1796402122531.png,0,
+PARTICIPATION,paystu@siswa.um.edu.my,4,Pay Stu,CS,1796402200905,false,paid,REF123,uploads/payment-4-1796402200991.png,0,
 BROADCAST,NEW EVENT: "Rent Flow Test" — 2026-12-05; 10:00-12:00 at Cube Room. Open CampusEvent to participate!,1796397220412,1
 BROADCAST,NEW EVENT: "TeamTest" — 2026-12-06; 10:00-12:00 at Seminar Room (Faculty). Open CampusEvent to participate!,1796397299229,2
+BROADCAST,NEW EVENT: "Rent Flow Test" — 2026-12-05; 10:00-12:00 at Cube Room. Open CampusEvent to participate!,1796402122427,1
+BROADCAST,NEW EVENT: "PayTest2" — 2026-12-10; 10:00-12:00 at Perdanasiswa Lecture Hall. Open CampusEvent to participate!,1796402200841,4
 TEAM,1,2,TEAM-3C47,Team 3C47,p1@siswa.um.edu.my,P1,3
 PARTICIPATION,p1@siswa.um.edu.my,-1,P1,IT,1796397299285,false,,,,0,
