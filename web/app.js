@@ -692,7 +692,10 @@ function openJoinModal(bookingId){
     <div class="reason-block" style="background:var(--warning-light); color:#92400e; margin-top:12px">
       💰 <b>This event requires a payment of RM ${(b.fee || 0).toFixed(2)}.</b>
       ${b.paymentInfo ? `<div style="margin-top:4px">💵 ${b.paymentInfo}</div>` : ""}
-      <div class="hint" style="color:#92400e; margin-top:4px">After joining, submit your payment in "Events I'm Attending" or My Bookings — upload your receipt image and reference number. The organizer confirms it.</div>
+      <label style="margin-top:8px">Payment reference (receipt number) — required</label>
+      <input id="joinPayNote" placeholder="e.g. DuitNow receipt 8837192">
+      <label>Receipt image (screenshot of your payment) — required</label>
+      <input id="joinPayReceipt" type="file" accept="image/png,image/jpeg,image/gif">
     </div>` : "";
   const teamBlock = b.teamEvent ? `
     <div class="reason-block" style="background:var(--primary-light); color:var(--primary-dark); margin-top:12px">
@@ -737,6 +740,24 @@ async function confirmJoin(bookingId){
       teamCode = $("joinTeamCode").value.trim();
       if (!teamCode) { toast("Please enter your friend's team code."); return; }
     }
+  }
+  // payment (only for paid events): reference + receipt submitted as part of joining
+  let paymentDone = true;
+  if (b.paymentRequired) {
+    const payNote = $("joinPayNote") ? $("joinPayNote").value.trim() : "";
+    const payFile = $("joinPayReceipt") && $("joinPayReceipt").files && $("joinPayReceipt").files[0];
+    if (!payNote) { toast("Please enter your payment reference (receipt number)."); return; }
+    if (!payFile) { toast("Please upload your receipt image (screenshot of your payment)."); return; }
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = reject;
+        r.readAsDataURL(payFile);
+      });
+      await api("/api/payment/receipt", { bookingId, email: session.email, data: dataUrl });
+      await api("/api/payment/mark", { bookingId, email: session.email, action: "submitted", note: payNote });
+    } catch (e) { toast(e.message); return; }
   }
   try {
     const r = await api("/api/join", { bookingId, email: session.email, name, course, teamAction, teamCode });
