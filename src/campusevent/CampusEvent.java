@@ -2433,6 +2433,7 @@ public static class Server {
             }
             String name = f.getName().toLowerCase();
             String type = name.endsWith(".html") ? "text/html; charset=utf-8"
+                        : name.endsWith(".css")  ? "text/css; charset=utf-8"
                         : name.endsWith(".js")   ? "application/javascript; charset=utf-8"
                         : name.endsWith(".json") ? "application/json; charset=utf-8"
                         : name.endsWith(".svg")  ? "image/svg+xml"

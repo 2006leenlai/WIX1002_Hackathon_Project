@@ -882,7 +882,8 @@ function chatbotClearHistory(){
 }
 function chatbotGreet(){
   if ($("chatbotMessages").children.length) return;
-  chatbotAddMsg("bot", "Hi! 👋 I'm the CampusEvent assistant.\nTell me about your event and I'll suggest venues. For example:\n• \"I need a venue for 100 students for a workshop\"\n• \"Which venues have a projector?\"\n• \"What time slots are free at DTC tomorrow?\"\n• \"Show me sports venues\"\n\nI can also answer questions about capacities, facilities, your bookings and how to join events. 🤖", false);
+  chatbotAddMsg("bot", "Hi! 👋 I'm the CampusEvent assistant.", false);
+  chatbotAddMsg("bot", "Tell me about your event — how many students and what activity — and I'll suggest venues. 🤖", false);
 }
 function chatbotAddMsg(who, text, save = true){
   const box = $("chatbotMessages");

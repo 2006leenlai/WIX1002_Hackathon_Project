@@ -1,6 +1,6 @@
 /* CampusEvent service worker: caches the UI files only.
  * API calls (/api/...) always go to the live Java backend. */
-const CACHE_NAME = "campusevent-pwa-v3";
+const CACHE_NAME = "campusevent-pwa-v4";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon.png"];
 
 self.addEventListener("install", e => {
