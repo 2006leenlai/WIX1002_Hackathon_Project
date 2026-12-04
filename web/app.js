@@ -590,6 +590,7 @@ function renderDiscover(){
       ${posterImg}
       <h3 style="margin-top:6px">${b.eventName}</h3>
       <p class="hint" style="margin-top:0">📅 ${prettyDate(b.date)} · ⏰ ${b.slot} · 📍 ${v ? v.name : "?"} · by ${b.organizer}</p>
+      ${b.contact ? `<p class="hint" style="margin-top:0">📞 Organizer contact: <b>${b.contact}</b></p>` : ""}
       ${teamBlock}
       <div class="pax-bar-wrap" title="${going} of ${limit} places taken">
         <div class="pax-bar" style="width:${pct}%"></div>
@@ -637,7 +638,8 @@ function renderDiscover(){
       }
       return `<div class="rec-card">
         <h3>${b.eventName}${b.paymentRequired ? ' <span class="badge" style="background:var(--warning-light); color:var(--warning)">💰 RM ' + (b.fee||0).toFixed(2) + '</span>' : ""}${b.teamEvent ? ' <span class="badge" style="background:var(--primary-light); color:var(--primary-dark)">👥 Teams of ' + b.teamSize + '</span>' : ""}</h3>
-        <p class="hint" style="margin-top:0">📅 ${prettyDate(b.date)} · ⏰ ${b.slot} · 📍 ${v ? v.name : "?"}</p>
+        <p class="hint" style="margin-top:0">📅 ${prettyDate(b.date)} · ⏰ ${b.slot} · 📍 ${v ? v.name : "?"} · by ${b.organizer}</p>
+        ${b.contact ? `<p class="hint" style="margin-top:0">📞 Organizer contact: <b>${b.contact}</b></p>` : ""}
         <p class="hint">🔔 Reminder: day before (${prettyDate(dayBefore(b.date))})</p>
         ${b.teamEvent && me && me.teamCode ? `<div class="reason-block" style="background:var(--primary-light); color:var(--primary-dark)">
           👥 <b>Your team code: ${me.teamCode}</b> — share it with friends who haven't joined yet.
