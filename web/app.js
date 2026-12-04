@@ -108,11 +108,11 @@ function toggleNotifPanel(e){
 function countUnread(){
   let count = 0;
   const lr = getLastRead();
-  // personal notifications (welcome, chat replies, reminders)
+  // personal notifications (welcome, chat replies, reminders) - after login only
   if (session) {
     count += userNotifs.filter(n => n.email === session.email && n.at > lr).length;
   }
-  // event broadcasts (visible to everyone)
+  // event broadcasts - visible to everyone, including guests
   count += broadcasts.filter(b => b.at > lr).length;
   // staff: pending booking requests they haven't decided yet
   if (session && session.role === "ADMIN") {
@@ -130,10 +130,12 @@ function renderNotifs(){
   const panel = $("notifPanel");
   const lr = getLastRead();
   const items = [];
+  // personal notifications only exist after login
   if (session) {
     userNotifs.filter(n => n.email === session.email && n.at > lr).forEach(n =>
       items.push(`<div class="notif-item">${n.text}<time>${new Date(n.at).toLocaleString()}</time></div>`));
   }
+  // event broadcasts: everyone sees these, including before login
   broadcasts.filter(b => b.at > lr).forEach(b =>
     items.push(`<div class="notif-item">📢 ${b.text}<time>${new Date(b.at).toLocaleString()}</time></div>`));
   panel.innerHTML = items.length ? items.join("") : '<div class="notif-item">No unread notifications. 🎉</div>';
