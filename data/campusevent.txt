@@ -6,6 +6,8 @@ STUDENT,ali@siswa.um.edu.my,Ali,26004530,0123456789,CS,
 STUDENT,vidtest@siswa.um.edu.my,Vid Tester,27000000,010-9998888,CS,
 STUDENT,x@siswa.um.edu.my,X,1,0112223333,,
 STUDENT,finaltest@siswa.um.edu.my,Final Tester,27999999,011-4445555,,
+STUDENT,26004530@siswa.um.edu.my,Lai,26004530,01111111111,FSKTM,
+ADMIN,26004520@um.edu.my,Lai,26004520,01111111111
 VENUE,1,Dewan Tunku Canselor (DTC),2300,stage lighting; dual projectors; LED wall,Concert / Performance|Ceremony|Lecture / Seminar|Exam,,false,0.0,
 VENUE,2,Perdanasiswa Auditorium,500,PA system; A/V equipment; projector,Concert / Performance|Ceremony|Lecture / Seminar,,false,0.0,
 VENUE,3,Perdanasiswa Lecture Hall,150,projector; PA system; AC,Lecture / Seminar|Exam|Workshop,,false,0.0,
@@ -22,14 +24,21 @@ VENUE,13,UM Swimming Pool,60,olympic-size pool; changing rooms,Sports,,false,0.0
 VENUE,14,Rumah Universiti,120,seminar space; catering available,Ceremony|Club Meeting|Lecture / Seminar|Workshop,,false,0.0,
 VENUE,15,Faculty of Creative Arts Theatre,180,stage; lighting; sound system,Concert / Performance|Ceremony|Lecture / Seminar,,false,0.0,
 BOOKING,1,2,2026-12-04,10:00-12:00,T,Workshop,6,6,A,0101111111,a@siswa.um.edu.my,x,Approved,1796311579614,,true,3,false,0.0,,false,0.0,,,,,0,0
-BOOKING,2,3,2026-12-06,13:00-15:00,Final Team Event,Workshop,6,6,Final Tester,011-4445555,finaltest@siswa.um.edu.my,test,Pending,1796316106581,,true,3,false,0.0,,false,0.0,,,,,0,0
+BOOKING,2,3,2026-12-06,13:00-15:00,Final Team Event,Workshop,6,6,Final Tester,011-4445555,finaltest@siswa.um.edu.my,test,Approved,1796316106581,,true,3,false,0.0,,false,0.0,,,,,0,0
+BOOKING,3,2,2026-12-04,08:00-10:00,workshop,Lecture / Seminar,2,2,Laa,111111111,26004530@siswa.um.edu.my,,Approved,1796355905495,,false,0,false,0.0,,false,0.0,,,,,0,0
 PARTICIPATION,a@siswa.um.edu.my,1,A,CS,1796311579733,false,,,,0
 PARTICIPATION,b@siswa.um.edu.my,1,B,IT,1796311579934,false,,,,0
 PARTICIPATION,finaltest@siswa.um.edu.my,1,Final Tester,CS,1796316106716,false,,,,0
 PARTICIPATION,finaltest@siswa.um.edu.my,2,Final Tester,CS,1796316347441,false,,,,0
+PARTICIPATION,26004530@siswa.um.edu.my,1,Lai,FSKTM,1796317384900,false,,,,0
 CHAT,1,admin,hi,1796313463342
+CHAT,2,admin,ok,1796355803751
+CHAT,3,admin,dont  use stage,1796355945845
+CHAT,3,student,right,1796355986303
 BROADCAST,NEW EVENT: "T" — 2026-12-04; 10:00-12:00 at Perdanasiswa Auditorium. Open CampusEvent to participate!,1796311579672,1
 BROADCAST,NEW EVENT: "T" — 2026-12-04; 10:00-12:00 at Perdanasiswa Auditorium. Open CampusEvent to participate!,1796316106660,1
+BROADCAST,NEW EVENT: "Final Team Event" — 2026-12-06; 13:00-15:00 at Perdanasiswa Lecture Hall. Open CampusEvent to participate!,1796355796396,2
+BROADCAST,NEW EVENT: "workshop" — 2026-12-04; 08:00-10:00 at Perdanasiswa Auditorium. Open CampusEvent to participate!,1796355934442,3
 TEAM,1,1,T-XFKY,Alpha,a@siswa.um.edu.my,A,3
 TEAM,2,1,T-4VD5,Final Team,finaltest@siswa.um.edu.my,Final Tester,3
 TEAM,3,2,T-6Q3R,Test2Team,finaltest@siswa.um.edu.my,Final Tester,3

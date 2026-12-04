@@ -893,6 +893,27 @@ function chatbotAddMsg(who, text, save = true){
   box.scrollTop = box.scrollHeight;
   if (save) chatbotSaveHistory();
 }
+/* long AI answers are split into several short bubbles (like real chat):
+ * each paragraph or bullet group becomes its own bubble */
+function chatbotAddSplit(who, text, save = true){
+  // split the reply into chat-sized bubbles: one per paragraph or bullet line
+  const rawLines = String(text).split("\n");
+  const parts = [];
+  let current = [];
+  rawLines.forEach(line => {
+    const isBullet = /^\s*([*•-]|\d+\.)\s+/.test(line) || line.trim().startsWith("**");
+    if (isBullet && current.length) {
+      parts.push(current.join("\n"));
+      current = [];
+    }
+    current.push(line);
+    if (!isBullet && line.trim() === "") current = [];
+  });
+  if (current.length) parts.push(current.join("\n").trim());
+  const clean = parts.map(s => s.trim()).filter(Boolean);
+  if (clean.length <= 1) { chatbotAddMsg(who, text, save); return; }
+  clean.forEach(part => chatbotAddMsg(who, part, save));
+}
 async function sendChatbotMsg(){
   const input = $("chatbotInput");
   const text = input.value.trim();
@@ -924,7 +945,7 @@ async function sendChatbotMsg(){
     reply = chatbotReply(text);
   }
   typing.remove();
-  chatbotAddMsg("bot", reply);
+  chatbotAddSplit("bot", reply);
 }
 
 /* ---------- intent detection ---------- */
