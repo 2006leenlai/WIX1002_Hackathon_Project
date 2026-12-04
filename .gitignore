@@ -5,3 +5,5 @@ bin/
 Thumbs.db
 .DS_Store
 gemini-key.txt
+config.txt
+ai_log.txt

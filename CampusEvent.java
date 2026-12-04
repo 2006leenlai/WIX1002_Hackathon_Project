@@ -32,13 +32,272 @@ public class CampusEvent {
 
     // #### MAIN ENTRY POINT ####
     public static void main(String[] args) throws Exception {
-        Server.main(args);   // delegates to the HTTP SERVER section below
+        // start the web GUI server in the background (frontend + JSON API)
+        Thread webThread = new Thread(() -> {
+            try { Server.main(args); }
+            catch (Exception e) { System.out.println("[Web] " + e.getMessage()); }
+        });
+        webThread.setDaemon(false);   // keep serving the web GUI after the menu closes
+        webThread.start();
+
+        // wait for the web server to come up
+        try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
+
+        // then run the Scanner text menu (required: reads input with Scanner)
+        runTextMenu();
+    }
+
+    // #### TEXT MENU (required: reads input with Scanner) ####
+    private static void runTextMenu() {
+        java.util.Scanner sc = new java.util.Scanner(System.in);
+        DataStore menuStore = new DataStore();
+        FileManager menuFiles = new FileManager("data/campusevent.txt");
+        try { menuFiles.load(menuStore); } catch (Exception e) {
+            System.out.println("[Menu] Could not load data: " + e.getMessage());
+        }
+        CampusEventService menuService = new CampusEventService(menuStore, menuFiles);
+
+        System.out.println("==========================================");
+        System.out.println("   CampusEvent - Text Menu (Console)");
+        System.out.println("==========================================");
+        boolean running = true;
+        while (running) {
+            System.out.println();
+            System.out.println("=========== CAMPUSEVENT MENU ===========");
+            System.out.println(" 1. List all venues");
+            System.out.println(" 2. Search venues by capacity");
+            System.out.println(" 3. Book a venue (organizer request)");
+            System.out.println(" 4. View my bookings");
+            System.out.println(" 5. AI venue assistant (ask a question)");
+            System.out.println(" 6. View today's bookings report -> report.txt");
+            System.out.println(" 0. Exit (web GUI keeps running in browser)");
+            System.out.print("Choose: ");
+            String choice = sc.nextLine().trim();
+            try {
+                switch (choice) {
+                    case "1":
+                        System.out.println("--- All venues (" + menuStore.getVenueCount() + ") ---");
+                        for (int i = 0; i < menuStore.getVenueCount(); i++) {
+                            Venue v = menuStore.getVenues()[i];
+                            System.out.println(" " + v.getId() + ". " + v.getName()
+                                + " | capacity " + v.getCapacity() + " | " + v.getFacilities());
+                        }
+                        break;
+                    case "2":
+                        System.out.print("Minimum capacity: ");
+                        int minCap = Integer.parseInt(sc.nextLine().trim());
+                        for (int i = 0; i < menuStore.getVenueCount(); i++) {
+                            Venue v = menuStore.getVenues()[i];
+                            if (v.getCapacity() >= minCap)
+                                System.out.println(" " + v.getId() + ". " + v.getName() + " (" + v.getCapacity() + " seats)");
+                        }
+                        break;
+                    case "3":
+                        System.out.print("Venue id: ");
+                        int vid = Integer.parseInt(sc.nextLine().trim());
+                        System.out.print("Event name: ");
+                        String ename = sc.nextLine();
+                        System.out.print("Your name: ");
+                        String oname = sc.nextLine();
+                        System.out.print("Contact number: ");
+                        String cnum = sc.nextLine();
+                        System.out.print("Participant limit: ");
+                        int plimit = Integer.parseInt(sc.nextLine().trim());
+                        System.out.print("Reason: ");
+                        String rsn = sc.nextLine();
+                        String result = menuService.createBooking(vid, fmtToday(), CampusEventService.TIME_SLOTS[1], ename,
+                                CampusEventService.ACTIVITY_TYPES[0], plimit, plimit, oname, cnum, "", rsn,
+                                false, 0, false, 0, "");
+                        System.out.println("Request submitted: " + result);
+                        break;
+                    case "4":
+                        System.out.print("Your email: ");
+                        String myEmail = sc.nextLine().trim();
+                        boolean found = false;
+                        for (int i = 0; i < menuStore.getBookingCount(); i++) {
+                            Booking b = menuStore.getBookings()[i];
+                            if (b.getRequesterEmail() != null && b.getRequesterEmail().equalsIgnoreCase(myEmail)) {
+                                System.out.println(" - " + b.getEventName() + " | " + b.getDate()
+                                    + " " + b.getSlot() + " | " + b.getStatus());
+                                found = true;
+                            }
+                        }
+                        if (!found) System.out.println(" No bookings found for that email.");
+                        break;
+                    case "5":
+                        System.out.print("Ask the AI (e.g. venue for 100 students workshop): ");
+                        String q = sc.nextLine();
+                        try {
+                            AIHelper ai = new AIHelper();
+                            ai.setSystemPrompt("You are the CampusEvent assistant for Universiti Malaya venue booking. Recommend venues from the database, be short and friendly.");
+                            System.out.println("AI: " + ai.ask(q));
+                        } catch (AIServiceException e) {
+                            // required fallback: clear message, program keeps running
+                            System.out.println("[AI unavailable] " + e.getMessage());
+                            System.out.println("Fallback: use 'List all venues' or 'Search by capacity' instead.");
+                        }
+                        break;
+                    case "6":
+                        try {
+                            java.io.PrintWriter rep = new java.io.PrintWriter("report.txt");
+                            rep.println("=== CampusEvent daily report ===");
+                            for (int i = 0; i < menuStore.getBookingCount(); i++) {
+                                Booking b = menuStore.getBookings()[i];
+                                rep.println(b.getEventName() + " | " + b.getDate() + " " + b.getSlot()
+                                    + " | " + b.getStatus() + " | going: " + menuStore.countParticipations(b.getId()));
+                            }
+                            rep.close();
+                            System.out.println("Report saved to report.txt");
+                        } catch (Exception e) { System.out.println("Report failed: " + e.getMessage()); }
+                        break;
+                    case "0":
+                        running = false;
+                        System.out.println("Text menu closed. The web GUI remains at http://localhost:8080");
+                        break;
+                    default:
+                        System.out.println("Invalid choice - try again.");
+                }
+            } catch (Exception e) {
+                System.out.println("Error: " + e.getMessage());
+            }
+        }
+    }
+
+    private static String fmtToday() {
+        java.time.LocalDate d = java.time.LocalDate.now().plusDays(1);
+        return d.toString();
     }
 
     // The old Server.java main() is inlined by the merge script below.
 
 
 
+
+    // ====================================================
+    // AI SERVICE EXCEPTION (required fallback)
+    // ====================================================
+
+    /** Thrown when the AI service is unavailable (no key, no internet, API error). */
+    public static class AIServiceException extends CampusEventException {
+        public AIServiceException(String message) {
+            super(message);
+        }
+    }
+
+    // ====================================================
+    // AI HELPER (required class - routes EVERY AI request)
+    // ====================================================
+
+    /**
+     * AIHelper routes every AI request through ask(String prompt).
+     * - Reads the API key from config.txt (never stored in source code)
+     * - Uses java.net.HttpURLConnection for the HTTP request
+     * - Parses the JSON reply with String methods (indexOf/substring)
+     * - Throws AIServiceException when the key or internet is unavailable
+     * - Logs every successful reply shown to a user into ai_log.txt
+     */
+    public static class AIHelper {
+
+        private final String apiKey;
+        private final String apiUrl =
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=";
+
+        private String systemPromptText = "";
+
+        public AIHelper() throws AIServiceException {
+            this.apiKey = readKeyFromConfig();
+            if (apiKey == null || apiKey.isBlank()) {
+                throw new AIServiceException("AI service unavailable: missing API key in config.txt");
+            }
+        }
+
+        /** Sets the system instructions fed to the AI service. */
+        public void setSystemPrompt(String s) { this.systemPromptText = s == null ? "" : s; }
+
+        /** Reads the API key from config.txt (line format: GEMINI_API_KEY=the-key). */
+        private String readKeyFromConfig() {
+            java.io.File f = new java.io.File("config.txt");
+            if (!f.isFile()) return null;
+            try {
+                for (String line : java.nio.file.Files.readAllLines(f.toPath())) {
+                    if (line.startsWith("GEMINI_API_KEY=")) {
+                        return line.substring("GEMINI_API_KEY=".length()).trim();
+                    }
+                }
+            } catch (java.io.IOException e) {
+                System.out.println("[AIHelper] Could not read config.txt: " + e.getMessage());
+            }
+            return null;
+        }
+
+        /** Logs every AI reply shown to a user into ai_log.txt (required). */
+        private void logReply(String prompt, String reply) {
+            try {
+                java.io.FileWriter log = new java.io.FileWriter("ai_log.txt", true);
+                log.write("---- " + java.time.LocalDateTime.now() + " ---- \n");
+                log.write("PROMPT: " + prompt.replace("\n", " ") + "\n");
+                log.write("REPLY: " + reply.replace("\n", " ") + "\n\n");
+                log.close();
+            } catch (java.io.IOException e) {
+                System.out.println("[AIHelper] Could not write ai_log.txt: " + e.getMessage());
+            }
+        }
+
+        /**
+         * THE required method: sends the prompt to the AI service and
+         * returns the reply text. Throws AIServiceException when the
+         * key or internet connection is unavailable.
+         */
+        public String ask(String prompt) throws AIServiceException {
+            try {
+                String body = "{\"system_instruction\":{\"parts\":[{\"text\":"
+                    + Json.str(systemPromptText) + "}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":"
+                    + Json.str(prompt) + "}]}]}";
+
+                java.net.URL url = new java.net.URL(apiUrl + apiKey);
+                java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("POST");
+                conn.setRequestProperty("Content-Type", "application/json");
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(25000);
+                conn.setDoOutput(true);
+                try (java.io.OutputStream os = conn.getOutputStream()) {
+                    os.write(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+
+                int code = conn.getResponseCode();
+                if (code != 200) throw new AIServiceException("AI service error (HTTP " + code + ")");
+
+                StringBuilder response = new StringBuilder();
+                try (java.io.BufferedReader in = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(conn.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = in.readLine()) != null) response.append(line);
+                }
+
+                // parse candidates[0].content.parts[0].text with String methods only
+                String json = response.toString();
+                int textIdx = json.indexOf("\"text\":");
+                if (textIdx < 0) throw new AIServiceException("AI service returned an empty reply.");
+                int start = json.indexOf('"', textIdx + 7);
+                StringBuilder sb = new StringBuilder();
+                for (int i = start + 1; i < json.length(); i++) {
+                    char c = json.charAt(i);
+                    if (c == '\\') { i++; sb.append(json.charAt(i)); continue; }
+                    if (c == '"') break;
+                    sb.append(c);
+                }
+                String reply = sb.toString();
+                logReply(prompt, reply);   // required logging
+                return reply;
+            } catch (AIServiceException e) {
+                throw e;   // pass through - the caller displays the fallback message
+            } catch (Exception e) {
+                // no internet / connection problem - required fallback behaviour
+                throw new AIServiceException("AI service unavailable: " + e.getMessage());
+            }
+        }
+    }
 
     // ====================================================
     // CUSTOM EXCEPTIONS
@@ -1800,15 +2059,36 @@ public static class CampusEventService {
         }
     }
 
-    /** AI chatbot entry: Gemini first; rule-based fallback when no key/network. */
+    /** AI chatbot entry: every AI request routes through AIHelper.ask (required).
+     *  AIHelper uses HttpURLConnection, reads the key from config.txt, throws
+     *  AIServiceException when unavailable, and logs replies to ai_log.txt.
+     *  When AIServiceException is caught, the rule-based fallback keeps the
+     *  rest of the program working. */
     public String chatbot(String question, String history, String email) throws InvalidInputException, NotFoundException {
         if (question == null || question.trim().isEmpty()) throw new InvalidInputException("Question cannot be empty.");
         findUser(email);
-        String answer = callGemini(question.trim(), history);
-        if (answer != null && !answer.isBlank()) {
-            return "{\"source\":\"gemini\",\"answer\":" + Json.str(answer) + "}";
+        // build the full prompt: system instructions + conversation history + question
+        StringBuilder fullPrompt = new StringBuilder(systemPrompt());
+        if (history != null && !history.isBlank()) {
+            String[] turns = history.split("\u001F", -1);
+            for (int i = 0; i + 1 < turns.length; i += 2) {
+                fullPrompt.append("\nPrevious user said: ").append(turns[i]);
+                fullPrompt.append("\nYou replied: ").append(turns[i + 1]);
+            }
         }
-        return "{\"source\":\"fallback\",\"answer\":" + Json.str(ruleFallback(question)) + "}";
+        fullPrompt.append("\n\nStudent question: ").append(question.trim());
+        try {
+            AIHelper ai = new AIHelper();
+            ai.setSystemPrompt(systemPrompt());
+            String answer = ai.ask(fullPrompt.toString());
+            if (answer != null && !answer.isBlank()) {
+                return "{\"source\":\"gemini\",\"answer\":" + Json.str(answer) + "}";
+            }
+            throw new AIServiceException("AI service returned an empty reply.");
+        } catch (AIServiceException e) {
+            // required fallback: catch it, show a clear message, keep working
+            return "{\"source\":\"fallback\",\"answer\":" + Json.str(ruleFallback(question)) + "}";
+        }
     }
 
     /** Keyword-based fallback answer using the venue database. */
