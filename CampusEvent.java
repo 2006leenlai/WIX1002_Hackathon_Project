@@ -2119,7 +2119,13 @@ public static class Server {
     static FileManager files;
     static CampusEventService service;
     public static void main(String[] args) throws Exception {
-        int port = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
+        int port;
+        if (args.length > 0) {
+            port = Integer.parseInt(args[0]);
+        } else {
+            String envPort = System.getenv("PORT");   // cloud hosts (Render/Railway) set this
+            port = (envPort != null && !envPort.isBlank()) ? Integer.parseInt(envPort) : 8080;
+        }
         String dataPath = args.length > 1 ? args[1] : "data/campusevent.txt";
 
         files = new FileManager(dataPath);
