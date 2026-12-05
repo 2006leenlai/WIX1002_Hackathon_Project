@@ -227,9 +227,16 @@ public class CampusEvent {
         private String systemPromptText = "";
 
         public AIHelper() throws AIServiceException {
-            this.apiKey = readKeyFromConfig();
+            // 1) environment variable first (cloud hosts like Render)
+            String env = System.getenv("GEMINI_API_KEY");
+            if (env != null && !env.isBlank()) {
+                this.apiKey = env.trim();
+            } else {
+                // 2) config.txt (local development)
+                this.apiKey = readKeyFromConfig();
+            }
             if (apiKey == null || apiKey.isBlank()) {
-                throw new AIServiceException("AI service unavailable: missing API key in config.txt");
+                throw new AIServiceException("AI service unavailable: set GEMINI_API_KEY or add config.txt");
             }
         }
 
