@@ -85,6 +85,10 @@ public class CampusEvent {
             System.out.println(" 6. View today's bookings report -> report.txt");
             System.out.println(" 0. Exit (web GUI keeps running in browser)");
             System.out.print("Choose: ");
+            if (!sc.hasNextLine()) {
+                System.out.println("\nEnd of input. Closing the text menu.");
+                break;
+            }
             String choice = sc.nextLine().trim();
             try {
                 switch (choice) {
@@ -181,6 +185,9 @@ public class CampusEvent {
                     default:
                         System.out.println("Invalid choice - try again.");
                 }
+            } catch (java.util.NoSuchElementException e) {
+                System.out.println("\nEnd of input. Closing the text menu.");
+                running = false;
             } catch (Exception e) {
                 System.out.println("Error: " + e.getMessage());
             }
@@ -330,7 +337,6 @@ public class CampusEvent {
 
                 // parse candidates[0].content.parts[0].text with String methods only
                 String json = response.toString();
-                System.out.println("[AI debug] " + json);
                 int textIdx = json.indexOf("\"text\":");
                 if (textIdx < 0) throw new AIServiceException("AI service returned an empty reply.");
                 int start = json.indexOf('"', textIdx + 7);
@@ -651,6 +657,11 @@ public static class Venue {
     public String getFacilities() { return facilities; }
     public String[] getActivities() { return activities; }
     public int getActivityCount() { return activityCount; }
+    public void setName(String name) { this.name = name; }
+    public void setActivities(String[] activities) {
+        this.activities = activities;
+        this.activityCount = activities.length;
+    }
 
     public String[] getAvailableSlots() { return availableSlots; }
     public int getSlotCount() { return slotCount; }
@@ -662,8 +673,9 @@ public static class Venue {
     }
     public void setSlots(String[] slots) {
         slotCount = 0;
+        for (int i = 0; i < availableSlots.length; i++) availableSlots[i] = null;
         for (int i = 0; i < slots.length && slotCount < availableSlots.length; i++) {
-            if (!slots[i].trim().isEmpty()) availableSlots[slotCount++] = slots[i].trim();
+            if (slots[i] != null && !slots[i].trim().isEmpty()) availableSlots[slotCount++] = slots[i].trim();
         }
     }
     public void setCapacity(int c) { this.capacity = c; }
@@ -1597,13 +1609,37 @@ public static class CampusEventService {
 
     public String addVenue(String name, int capacity, String facilities, String[] activities)
             throws InvalidInputException {
+        return addVenue(name, capacity, facilities, activities, new String[0], false, 0, "");
+    }
+
+    public String addVenue(String name, int capacity, String facilities, String[] activities,
+                           String[] slots, boolean rentRequired, double rentFee, String rentInfo)
+            throws InvalidInputException {
         if (name == null || name.trim().isEmpty()) throw new InvalidInputException("Venue name cannot be empty.");
         if (capacity <= 0) throw new InvalidInputException("Capacity must be at least 1.");
         if (activities == null || activities.length == 0) throw new InvalidInputException("Pick at least one activity type.");
-        Venue v = new Venue(store.nextVenueId(), name.trim(), capacity, facilities == null ? "" : facilities.trim(), activities, activities.length);
+        for (String activity : activities) {
+            if (activity == null || activity.trim().isEmpty()) throw new InvalidInputException("Pick at least one activity type.");
+        }
+        validateVenueSlots(slots);
+        if (rentRequired && (Double.isNaN(rentFee) || Double.isInfinite(rentFee) || rentFee < 0.5)) {
+            throw new InvalidInputException("Please enter a valid rental fee (at least RM 0.50).");
+        }
+        Venue v = new Venue(store.nextVenueId(), name.trim(), capacity,
+                facilities == null ? "" : facilities.trim(), activities, activities.length);
+        v.setSlots(slots == null ? new String[0] : slots);
+        v.setRent(rentRequired, rentRequired ? rentFee : 0, rentRequired ? rentInfo : "");
         store.addVenue(v);
         persist();
         return venueJson(v);
+    }
+
+    private void validateVenueSlots(String[] slots) throws InvalidInputException {
+        if (slots == null) return;
+        for (String slot : slots) {
+            if (slot == null || slot.trim().isEmpty()) continue;
+            if (!isValidSlot(slot.trim())) throw new InvalidInputException("Unknown time slot: " + slot);
+        }
     }
 
     public boolean deleteVenue(int id) throws NotFoundException {
@@ -1638,7 +1674,11 @@ public static class CampusEventService {
         Venue v = store.findVenue(venueId); // NotFoundException if bad id
         if (eventName == null || eventName.trim().isEmpty()) throw new InvalidInputException("Please enter an event name.");
         if (!isValidSlot(slot)) throw new InvalidInputException("Unknown time slot: " + slot);
+        if (!v.allowsSlot(slot)) throw new InvalidInputException("The selected time slot is disabled for " + v.getName() + ".");
         if (date == null || !date.matches("\\d{4}-\\d{2}-\\d{2}")) throw new InvalidInputException("Date must be YYYY-MM-DD.");
+        if (hasEventStarted(date, slot)) {
+            throw new InvalidInputException("Cannot book a time slot whose starting time has already passed (Malaysia time).");
+        }
         if (isEventExpired(date, slot)) {
             throw new InvalidInputException("Cannot book a date or time slot that has already passed (Malaysia time).");
         }
@@ -1699,6 +1739,20 @@ public static class CampusEventService {
             return eventDate.isBefore(now.toLocalDate())
                     || (eventDate.equals(now.toLocalDate())
                         && !now.toLocalTime().isBefore(endTime));
+        } catch (java.time.DateTimeException | IndexOutOfBoundsException e) {
+            throw new InvalidInputException("Date or time slot is invalid.");
+        }
+    }
+
+    private boolean hasEventStarted(String date, String slot) throws InvalidInputException {
+        try {
+            java.time.LocalDate eventDate = java.time.LocalDate.parse(date);
+            int separator = slot.indexOf('-');
+            java.time.LocalTime startTime = java.time.LocalTime.parse(slot.substring(0, separator));
+            java.time.ZonedDateTime now = java.time.ZonedDateTime.now(
+                    java.time.ZoneId.of("Asia/Kuala_Lumpur"));
+            java.time.LocalDateTime start = java.time.LocalDateTime.of(eventDate, startTime);
+            return start.isBefore(now.toLocalDateTime());
         } catch (java.time.DateTimeException | IndexOutOfBoundsException e) {
             throw new InvalidInputException("Date or time slot is invalid.");
         }
@@ -2144,10 +2198,20 @@ public static class CampusEventService {
               .append(" | capacity: ").append(v.getCapacity())
               .append(" | facilities: ").append(v.getFacilities().isEmpty() ? "(not listed)" : v.getFacilities())
               .append(" | rental: ").append(v.isRentRequired() ? String.format("RM %.2f per booking", v.getRentFee()) : "Free")
+              .append(" | rental information: ").append(v.getRentInfo().isEmpty() ? "(not listed)" : v.getRentInfo())
               .append(" | suitable for: ");
             for (int j = 0; j < v.getActivityCount(); j++) {
                 sb.append(v.getActivities()[j]);
                 if (j < v.getActivityCount() - 1) sb.append(", ");
+            }
+            sb.append(" | enabled slots: ");
+            if (!v.hasSlotRestriction()) {
+                sb.append("all");
+            } else {
+                for (int j = 0; j < v.getSlotCount(); j++) {
+                    if (j > 0) sb.append(", ");
+                    sb.append(v.getAvailableSlots()[j]);
+                }
             }
             sb.append("\n");
         }
@@ -2215,6 +2279,11 @@ public static class CampusEventService {
             ai.setSystemPrompt(systemPrompt());
             String answer = ai.ask(fullPrompt.toString());
             if (answer != null && !answer.isBlank()) {
+                if (isVenueRecommendationQuestion(question)) {
+                    String verifiedAnswer = ruleFallback(question);
+                    AIHelper.logReply(question.trim(), verifiedAnswer, "rule-based venue validation");
+                    return "{\"source\":\"fallback\",\"answer\":" + Json.str(verifiedAnswer) + "}";
+                }
                 AIHelper.logReply(question.trim(), answer, "Gemini");
                 return "{\"source\":\"gemini\",\"answer\":" + Json.str(answer) + "}";
             }
@@ -2232,10 +2301,9 @@ public static class CampusEventService {
      *  facilities, never exceed capacity, respect rental fees, and suggest
      *  split sessions only when practical. */
     String ruleFallback(String question) {
-        String q = question.toLowerCase();
-        int hc = 0;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d{2,4}").matcher(q);
-        if (m.find()) hc = Integer.parseInt(m.group());
+        String q = question.toLowerCase(java.util.Locale.ROOT);
+        int hc = extractParticipantCount(question);
+        if (hc < 0) return "How many participants do you expect? Please give one clear number.";
         String activity = "";
         for (int i = 0; i < ACTIVITY_TYPES.length; i++) {
             String key = ACTIVITY_TYPES[i].split(" / ")[0].toLowerCase();
@@ -2256,23 +2324,32 @@ public static class CampusEventService {
             else if (q.contains("study") || q.contains("revision") || q.contains("discussion"))
                 activity = "Study Group";
         }
+        if (hasAmbiguousActivity(q)) {
+            return "Which activity should I use to check venue suitability?";
+        }
+        boolean specificSport = containsSpecificSport(q);
+        if ("Sports".equals(activity) && !specificSport) {
+            if (hc > 0) return "Which sport are you planning to organize? I can then check suitable venues for " + hc + " participants.";
+            return "Which sport are you planning to organize, and how many participants do you expect?";
+        }
         if (activity.isEmpty()) {
-            if (hc > 0) {
-                return "Please tell me the activity type so I can check venue suitability; I won't recommend a venue based on capacity alone.";
-            }
-            return "I can help you find venues! Try asking like: 'where can I hold a 100-person workshop on 2026-12-10?' "
-                 + "You can also browse venues in the Venues tab.";
+            if (hc > 0) return "What activity are you planning? I need the activity to check venue suitability, not just capacity.";
+            return "What activity are you planning, and how many participants do you expect? I need both to suggest suitable venues.";
+        }
+        if (hc <= 0) {
+            return "How many participants do you expect for this " + activity.toLowerCase() + "?";
         }
         // budget (e.g. "budget RM50")
         double budget = -1;
-        java.util.regex.Matcher bm = java.util.regex.Pattern.compile("rm\\s*(\\d+)").matcher(q);
-        if (bm.find()) budget = Double.parseDouble(bm.group(1));
+        java.util.regex.Matcher bm = java.util.regex.Pattern.compile("rm\\s*([\\d,]+(?:\\.\\d{1,2})?)").matcher(q);
+        if (bm.find()) budget = Double.parseDouble(bm.group(1).replace(",", ""));
         String date = "", slot = "";
         java.util.regex.Matcher dm = java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}").matcher(question);
         if (dm.find()) date = dm.group();
         for (int i = 0; i < TIME_SLOTS.length; i++) {
             if (q.contains(TIME_SLOTS[i].substring(0, 5))) { slot = TIME_SLOTS[i]; break; }
         }
+
         if (hc > 0 || !activity.isEmpty()) {
             // pass 1: venues matching the requested ACTIVITY
             int n = 0;
@@ -2337,6 +2414,81 @@ public static class CampusEventService {
         }
         return "I can help you find venues! Try asking like: 'where can I hold a 100-person workshop on 2026-12-10?' "
              + "You can also browse venues in the Venues tab.";
+    }
+
+    private int extractParticipantCount(String question) {
+        String number = "(\\d{1,3}(?:,\\d{3})+|\\d+)";
+        String participantUnit = "(?:students?|participants?|people|persons?|attendees|pax)";
+        java.util.regex.Matcher alternatives = java.util.regex.Pattern.compile(
+                "(?i)\\b" + number + "\\s*(?:or|and|to|[-–])\\s*" + number + "\\s*" + participantUnit + "\\b")
+                .matcher(question);
+        while (alternatives.find()) {
+            try {
+                int first = Integer.parseInt(alternatives.group(1).replace(",", ""));
+                int second = Integer.parseInt(alternatives.group(2).replace(",", ""));
+                if (first != second) return -1;
+            } catch (NumberFormatException e) {
+                return -1;
+            }
+        }
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile(
+                "(?i)\\b" + number + "\\s*" + participantUnit + "\\b").matcher(question);
+        int count = 0;
+        int participantCount = 0;
+        while (matcher.find()) {
+            int parsed;
+            try {
+                parsed = Integer.parseInt(matcher.group(1).replace(",", ""));
+            } catch (NumberFormatException e) {
+                return -1;
+            }
+            if (parsed <= 0 || (participantCount > 0 && parsed != count)) return -1;
+            count = parsed;
+            participantCount++;
+        }
+        return participantCount == 0 ? 0 : count;
+    }
+
+    private boolean hasAmbiguousActivity(String q) {
+        int mentions = 0;
+        for (int i = 0; i < ACTIVITY_TYPES.length; i++) {
+            String type = ACTIVITY_TYPES[i];
+            boolean mentioned;
+            if ("Lecture / Seminar".equals(type)) {
+                mentioned = q.contains("lecture") || q.contains("seminar");
+            } else if ("Club Meeting".equals(type)) {
+                mentioned = q.contains("club") || q.contains("meeting");
+            } else if ("Sports".equals(type)) {
+                mentioned = q.contains("sport") || containsSpecificSport(q)
+                        || q.contains("tournament") || q.contains("competition") || q.contains("match");
+            } else if ("Concert / Performance".equals(type)) {
+                mentioned = q.contains("concert") || q.contains("performance")
+                        || q.contains("stage") || q.contains("drama") || q.contains("sing");
+            } else if ("Exam".equals(type)) {
+                mentioned = q.contains("exam") || q.contains("test");
+            } else if ("Ceremony".equals(type)) {
+                mentioned = q.contains("ceremony") || q.contains("graduation") || q.contains("convocation");
+            } else if ("Study Group".equals(type)) {
+                mentioned = q.contains("study") || q.contains("revision") || q.contains("discussion");
+            } else {
+                mentioned = q.contains(type.toLowerCase(java.util.Locale.ROOT));
+            }
+            if (mentioned && ++mentions > 1) return true;
+        }
+        return false;
+    }
+
+    private boolean containsSpecificSport(String q) {
+        return q.matches("(?s).*\\b(swimming?|swim|basketball|badminton|futsal|football|soccer|volleyball|tennis|athletics?|esports?|dota|hok|gaming)\\b.*");
+    }
+
+    private boolean isVenueRecommendationQuestion(String question) {
+        String q = question.toLowerCase(java.util.Locale.ROOT);
+        return q.contains("venue") || q.contains("recommend") || q.contains("suggest")
+                || q.contains("workshop") || q.contains("sports") || q.contains("sport")
+                || q.contains("swim") || q.contains("basketball") || q.contains("badminton")
+                || q.contains("futsal") || q.contains("football") || q.contains("competition")
+                || q.contains("event");
     }
 
     /** A2: a venue matches when its declared activity types OR its actual
@@ -2768,7 +2920,7 @@ public static class Server {
         });
         route(server, "/api/venues/update", ex -> {
             String b = bodyOf(ex);
-            // admin edits a venue: capacity, activities, available slots, rental fee
+            // Admin edits update the venue record only; existing bookings keep their payment snapshots.
             try {
                 int vid = (int) num(field(b, "id"));
                 Venue v = null;
@@ -2777,6 +2929,22 @@ public static class Server {
                 if (v == null) throw new NotFoundException("Venue", String.valueOf(vid));
                 int cap = (int) num(field(b, "capacity"));
                 if (cap < 1) throw new InvalidInputException("Capacity must be at least 1.");
+                String name = field(b, "name").trim();
+                if (name.isEmpty()) throw new InvalidInputException("Venue name cannot be empty.");
+                String activitiesRaw = field(b, "activities");
+                String[] activities = activitiesRaw.isEmpty() ? new String[0] : activitiesRaw.split("\\|");
+                if (activities.length == 0) throw new InvalidInputException("Pick at least one activity type.");
+                for (String activity : activities) {
+                    if (activity.trim().isEmpty()) throw new InvalidInputException("Pick at least one activity type.");
+                }
+                String slotsRaw = field(b, "availableSlots");
+                String[] slots = slotsRaw.isEmpty() ? new String[0] : slotsRaw.split("\\|");
+                service.validateVenueSlots(slots);
+                boolean rentRequired = truthy(field(b, "rentRequired"));
+                double rentFee = rentRequired ? num(field(b, "rentFee")) : 0;
+                if (rentRequired && (Double.isNaN(rentFee) || Double.isInfinite(rentFee) || rentFee < 0.5)) {
+                    throw new InvalidInputException("Please enter a valid rental fee (at least RM 0.50).");
+                }
                 // capacity must still fit every existing booking
                 for (int i = 0; i < store.getBookingCount(); i++) {
                     Booking bk = store.getBookings()[i];
@@ -2785,12 +2953,11 @@ public static class Server {
                         throw new InvalidInputException("Capacity can't be lower than the " + bk.getHeadcount()
                                 + " booked for \"" + bk.getEventName() + "\".");
                 }
+                v.setName(name);
                 v.setCapacity(cap);
                 v.setFacilities(field(b, "facilities"));
-                if (!field(b, "availableSlots").isEmpty()) v.setSlots(field(b, "availableSlots").split("\\|"));
-                boolean rentRequired = truthy(field(b, "rentRequired"));
-                double rentFee = rentRequired ? num(field(b, "rentFee")) : 0;
-                if (rentRequired && rentFee < 0.5) throw new InvalidInputException("Please enter a valid rental fee (at least RM 0.50).");
+                v.setActivities(activities);
+                v.setSlots(slots);
                 v.setRent(rentRequired, rentFee, field(b, "rentInfo"));
                 files.save(store);
                 return "{\"ok\":true}";
@@ -2945,9 +3112,13 @@ public static class Server {
             String b = bodyOf(ex);
             String actsRaw = field(b, "activities");
             String[] acts = actsRaw.isEmpty() ? new String[0] : actsRaw.split("\\|");
+            String slotsRaw = field(b, "availableSlots");
+            String[] slots = slotsRaw.isEmpty() ? new String[0] : slotsRaw.split("\\|");
+            boolean rentRequired = truthy(field(b, "rentRequired"));
+            double rentFee = rentRequired ? num(field(b, "rentFee")) : 0;
             return service.addVenue(field(b, "name"),
                     (int) num(field(b, "capacity")),
-                    field(b, "facilities"), acts);
+                    field(b, "facilities"), acts, slots, rentRequired, rentFee, field(b, "rentInfo"));
         });
 
         // ---- event poster upload: organizer attaches a picture to a booking ----
@@ -3178,10 +3349,10 @@ public static class Server {
         public void handle(HttpExchange ex) throws IOException {
             String path = ex.getRequestURI().getPath();
             if (path.equals("/") || path.isEmpty()) path = "/index.html";
-            // strip leading slash so File(baseDir, path) stays inside the base folder
             while (path.startsWith("/")) path = path.substring(1);
-            File f = new File(baseDir, path);
-            if (!f.exists() || f.isDirectory()) {
+            File root = baseDir.getCanonicalFile();
+            File f = new File(root, path).getCanonicalFile();
+            if (!f.toPath().startsWith(root.toPath()) || !f.isFile()) {
                 byte[] msg = "Not found".getBytes(StandardCharsets.UTF_8);
                 ex.sendResponseHeaders(404, msg.length);
                 try (OutputStream os = ex.getResponseBody()) { os.write(msg); }

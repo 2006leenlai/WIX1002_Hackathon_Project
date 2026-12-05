@@ -242,6 +242,7 @@ function renderVenues(){
       </div>
       <div class="venue-facilities">🛠 ${v.facilities || "-"}</div>
       <div class="venue-facilities">${venueFeeChip(v)} · ⏰ ${configuredSlotsText(v)}</div>
+      ${v.rentRequired && v.rentInfo ? `<div class="venue-facilities">ℹ️ ${v.rentInfo}</div>` : ""}
       <div class="hint">Tap to view schedule &amp; book a time</div>
     </div>
   `).join("") : '<div class="empty">No venues match your filter.</div>';
@@ -1806,7 +1807,7 @@ function renderEditVenue(){
       <td>${v.capacity}</td>
       <td><small>${(v.activities && v.activities.filter(a => a && a.trim()).length) ? v.activities.filter(a => a && a.trim()).join(", ") : "-"}</small></td>
       <td><small>${configuredSlotsText(v)}</small></td>
-      <td><small>${rentalFeeText(v)}</small></td>
+      <td><small>${rentalFeeText(v)}${v.rentRequired && v.rentInfo ? `<br>${v.rentInfo}` : ""}</small></td>
       <td><button class="btn sm secondary" onclick="startEditVenue(${v.id})">Edit</button></td>
     </tr>`).join("")}</table>`;
 }
