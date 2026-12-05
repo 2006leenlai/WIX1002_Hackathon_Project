@@ -537,8 +537,16 @@ async function saveProfile(){
 }
 
 /* ---------- discover events / participate ---------- */
+// true if the event's date+slot has fully finished (end time passed)
+function eventHasPassed(b){
+  if (b.date > todayStr()) return false;
+  if (b.date < todayStr()) return true;
+  // same day: compare the slot's END hour against now
+  const endHour = parseInt((b.slot || "00:00").split("-")[1], 10);
+  return new Date().getHours() >= endHour;
+}
 function confirmedEvents(){
-  return bookings.filter(b => (b.status||"").toLowerCase() === "approved" && b.date >= todayStr())
+  return bookings.filter(b => (b.status||"").toLowerCase() === "approved" && !eventHasPassed(b))
                  .sort((a,b) => (a.date + a.slot).localeCompare(b.date + b.slot));
 }
 function joinedCount(id){
@@ -613,13 +621,15 @@ function renderDiscover(){
   // "Events I'm Attending" is a student feature — admins can't attend events
   if (session && session.role !== "ADMIN") {
     $("myEventsCard").style.display = "block";
-    const mine = confirmedEvents().filter(b => isJoined(b.id));
-    $("myEventsList").innerHTML = mine.length ? mine.map(b => {
+    const mineAll = bookings.filter(b => isJoined(b.id) && (b.status||"").toLowerCase() === "approved")
+                            .sort((a,b) => (a.date + a.slot).localeCompare(b.date + b.slot));
+    const mine = mineAll.filter(b => !eventHasPassed(b));
+    const minePast = mineAll.filter(b => eventHasPassed(b));
+    const renderAttendingCard = (b, isPast) => {
       const v = venueById(b.venueId);
-      // payment status + submit button for paid events
       const me = (b.participants || []).find(p => p.email === session.email);
       let paymentLine = "";
-      if (b.paymentRequired) {
+      if (b.paymentRequired && !isPast) {
         const st = (me && me.paymentStatus) || "pending";
         if (st === "paid") {
           paymentLine = `<p class="hint" style="color:var(--success); margin-top:6px">💰 RM ${(b.fee||0).toFixed(2)} · ✅ Paid</p>`;
@@ -636,18 +646,24 @@ function renderDiscover(){
             <button class="btn sm success" style="margin-top:6px" onclick="openPaymentSubmit(${b.id})">📨 Upload receipt / submit payment</button>`;
         }
       }
+      const pastTag = isPast ? ' <span class="badge" style="text-transform:none; background:var(--gray-200); color:var(--gray-700)">Completed</span>' : "";
+      const reminderLine = isPast ? "" : `<p class="hint">🔔 Reminder: day before (${prettyDate(dayBefore(b.date))})</p>`;
+      const teamBlock = (b.teamEvent && me && me.teamCode && !isPast) ? `<div class="reason-block" style="background:var(--primary-light); color:var(--primary-dark)">
+          👥 <b>Your team code: ${me.teamCode}</b> — share it with friends who haven't joined yet.
+        </div>` : "";
       return `<div class="rec-card">
-        <h3>${b.eventName}${b.paymentRequired ? ' <span class="badge" style="background:var(--warning-light); color:var(--warning)">💰 RM ' + (b.fee||0).toFixed(2) + '</span>' : ""}${b.teamEvent ? ' <span class="badge" style="background:var(--primary-light); color:var(--primary-dark)">👥 Teams of ' + b.teamSize + '</span>' : ""}</h3>
+        <h3>${b.eventName}${b.paymentRequired && !isPast ? ' <span class="badge" style="background:var(--warning-light); color:var(--warning)">💰 RM ' + (b.fee||0).toFixed(2) + '</span>' : ""}${b.teamEvent && !isPast ? ' <span class="badge" style="background:var(--primary-light); color:var(--primary-dark)">👥 Teams of ' + b.teamSize + '</span>' : ""}${pastTag}</h3>
         <p class="hint" style="margin-top:0">📅 ${prettyDate(b.date)} · ⏰ ${b.slot} · 📍 ${v ? v.name : "?"} · by ${b.organizer}</p>
         ${b.contact ? `<p class="hint" style="margin-top:0">📞 Organizer contact: <b>${b.contact}</b></p>` : ""}
-        <p class="hint">🔔 Reminder: day before (${prettyDate(dayBefore(b.date))})</p>
-        ${b.teamEvent && me && me.teamCode ? `<div class="reason-block" style="background:var(--primary-light); color:var(--primary-dark)">
-          👥 <b>Your team code: ${me.teamCode}</b> — share it with friends who haven't joined yet.
-        </div>` : ""}
-        ${b.teamEvent ? renderTeamRoster(b) : ""}
+        ${reminderLine}
+        ${teamBlock}
         ${paymentLine}
       </div>`;
-    }).join("") : '<div class="empty">You haven\'t joined any events yet.</div>';
+    };
+    $("myEventsList").innerHTML = mine.length ? mine.map(b => renderAttendingCard(b, false)).join("") : '<div class="empty">You haven\'t joined any upcoming events yet.</div>';
+    if (minePast.length) {
+      $("myEventsList").innerHTML += "<h3 style='margin-top:14px'>Past (attended)</h3>" + minePast.map(b => renderAttendingCard(b, true)).join("");
+    }
   } else {
     $("myEventsCard").style.display = "none";
   }
@@ -992,32 +1008,46 @@ async function sendChatbotMsg(){
 /* ---------- Events I'm Organizing ---------- */
 function renderMyOrganizing(){
   if (!session) { $("myOrganizingCard").style.display = "none"; return; }
-  const organized = bookings.filter(b =>
+  const all = bookings.filter(b =>
       b.requesterEmail === session.email &&
       (b.status||"").toLowerCase() !== "rejected"
     ).sort((a,b) => (a.date + a.slot).localeCompare(b.date + b.slot));
+  const upcoming = all.filter(b => !eventHasPassed(b));
+  const past = all.filter(b => eventHasPassed(b));
   $("myOrganizingCard").style.display = "block";
-  $("myOrganizingList").innerHTML = organized.length ? organized.map(b => {
-    const v = venueById(b.venueId);
-    const going = joinedCount(b.id);
-    const limit = b.paxLimit || b.headcount;
-    let paymentLine = "";
-    if (b.paymentRequired) {
-      const parts = b.participants || [];
-      const paidCount = parts.filter(p => (p.paymentStatus || "") === "paid").length;
-      const submittedCount = parts.filter(p => (p.paymentStatus || "") === "submitted").length;
-      paymentLine = `<p class="hint" style="color:var(--warning); margin-top:6px">RM ${(b.fee||0).toFixed(2)} | ${paidCount} paid${submittedCount ? " | " + submittedCount + " waiting" : ""}</p>
-        <button class="btn sm secondary" style="margin-top:6px" onclick="openPaymentTracker(${b.id})">Track payments</button>`;
-    }
-    return `<div class="rec-card">
-      <h3>${b.eventName}${b.paymentRequired ? ' <span class="badge" style="background:var(--warning-light); color:var(--warning)">RM ' + (b.fee||0).toFixed(2) + '</span>' : ""}</h3>
-      <p class="hint" style="margin-top:0">${prettyDate(b.date)} | ${b.slot} | ${v ? v.name : "?"}</p>
-      <p class="hint">${going} of ${limit} places taken | <span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></p>
-      ${paymentLine}
-      <button class="btn sm secondary" style="margin-top:8px" onclick="toggleParticipantsTable(${b.id})">📋 View participant list (${going})</button>
-      <div id="participantsTable-${b.id}" style="display:none; margin-top:10px">${buildOrganizerParticipantsTable(b)}</div>
-    </div>`;
-  }).join("") : '<div class="empty">You have not organized any events yet. Book a venue from the Venues tab!</div>';
+  let html = "";
+  // upcoming events: full controls (participant list, payment tracking)
+  html += "<h3 style='margin-bottom:8px'>Upcoming</h3>";
+  html += upcoming.length ? upcoming.map(b => orgCardHtml(b, false)).join("") : '<div class="empty">No upcoming events. Book a venue from the Venues tab!</div>';
+  // past events: history only - no participant list toggle, no payment actions
+  html += "<h3 style='margin-top:14px; margin-bottom:8px'>Past (history)</h3>";
+  html += past.length ? past.map(b => orgCardHtml(b, true)).join("") : '<p class="hint">No past events yet.</p>';
+  $("myOrganizingList").innerHTML = html;
+}
+// shared card builder for organizing: past=true renders read-only history
+function orgCardHtml(b, isPast){
+  const v = venueById(b.venueId);
+  const going = joinedCount(b.id);
+  const limit = b.paxLimit || b.headcount;
+  const pastTag = isPast ? ' <span class="badge" style="text-transform:none; background:var(--gray-200); color:var(--gray-700)">Past</span>' : "";
+  let paymentLine = "";
+  if (b.paymentRequired && !isPast) {
+    const parts = b.participants || [];
+    const paidCount = parts.filter(p => (p.paymentStatus || "") === "paid").length;
+    const submittedCount = parts.filter(p => (p.paymentStatus || "") === "submitted").length;
+    paymentLine = `<p class="hint" style="color:var(--warning); margin-top:6px">RM ${(b.fee||0).toFixed(2)} | ${paidCount} paid${submittedCount ? " | " + submittedCount + " waiting" : ""}</p>
+      <button class="btn sm secondary" style="margin-top:6px" onclick="openPaymentTracker(${b.id})">Track payments</button>`;
+  }
+  const participantBtn = isPast ? "" : `
+    <button class="btn sm secondary" style="margin-top:8px" onclick="toggleParticipantsTable(${b.id})">📋 View participant list (${going})</button>
+    <div id="participantsTable-${b.id}" style="display:none; margin-top:10px">${buildOrganizerParticipantsTable(b)}</div>`;
+  return `<div class="rec-card">
+    <h3>${b.eventName}${b.paymentRequired ? ' <span class="badge" style="background:var(--warning-light); color:var(--warning)">RM ' + (b.fee||0).toFixed(2) + '</span>' : ""}${pastTag}</h3>
+    <p class="hint" style="margin-top:0">${prettyDate(b.date)} | ${b.slot} | ${v ? v.name : "?"}</p>
+    <p class="hint">${going} of ${limit} places taken | <span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></p>
+    ${paymentLine}
+    ${participantBtn}
+  </div>`;
 }
 
 /* ---------- organizer: participant list table ---------- */
