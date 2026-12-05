@@ -1373,7 +1373,7 @@ function openPaymentTracker(bookingId){
       ${(p.paymentStatus || "") === "rejected" ? `<br><small style="color:var(--danger)">⏰ ${paymentDeadlineText(p)} to re-submit</small>` : ""}
       ${p.receipt ? `<br><img src="/${p.receipt}" alt="receipt" onclick="openReceiptFull('${p.receipt}')" style="max-width:90px; max-height:90px; object-fit:cover; border-radius:6px; border:1px solid var(--gray-200); margin-top:4px; cursor:zoom-in">` : ""}</td>
     <td>${p.course || "-"}</td>
-    <td>${teamCodeCol}</td>
+    ${b.teamEvent ? `<td>${teamCodeCol}</td>` : ""}
     <td>${badge(p.paymentStatus || "pending")}</td>
     <td>${(p.paymentStatus || "") === "submitted" ? `
       <button class="btn sm success" onclick="confirmPayment(${b.id}, '${p.email}', true)">✓ Confirm</button>
@@ -1399,7 +1399,7 @@ function openPaymentTracker(bookingId){
   openModal(`
     <h2>💰 Payment tracking — "${b.eventName}"</h2>
     <p class="hint" style="margin-top:0">Fee: RM ${(b.fee || 0).toFixed(2)} per participant · Collected so far: <b>RM ${total.toFixed(2)}</b> (${parts.filter(p => (p.paymentStatus||"") === "paid").length}/${parts.length} paid)${b.teamEvent ? ` · Teams of ${b.teamSize}` : ""}</p>
-    ${parts.length ? `<table><tr><th>Participant</th><th>Course</th>${teamHeader}<th>Payment</th><th></th></tr>${rows}</table>`
+    ${parts.length ? `<table class="payment-tracker-table"><tr><th>Participant</th><th>Course</th>${teamHeader}<th>Payment</th><th></th></tr>${rows}</table>`
       : '<div class="empty">No participants have joined yet.</div>'}
     <p class="hint">Verify the participant's receipt image and reference number, then click ✓ Confirm. Click a receipt thumbnail to view it full size.</p>
     <button class="btn secondary" onclick="closeModal()">Close</button>

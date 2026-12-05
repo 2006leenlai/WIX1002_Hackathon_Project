@@ -254,3 +254,11 @@
   background: white;
 }
 .chatbot-input-row input { flex: 1; }
+/* Payment tracking dialog */
+.modal:has(.payment-tracker-table) {
+    max-width: 800px;
+}
+
+.payment-tracker-table td {
+    overflow-wrap: anywhere;
+}
