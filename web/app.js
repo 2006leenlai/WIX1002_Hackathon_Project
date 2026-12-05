@@ -682,6 +682,7 @@ function renderDiscover(){
   } else {
     $("myOrganizingCard").style.display = "none";
   }
+  renderMyOrganizing();
 }
 function openJoinModal(bookingId){
   if (!session) { toast("Login with your Siswa email first."); return; }
@@ -1144,8 +1145,55 @@ function renderMyOrganizing(){
       <p class="hint" style="margin-top:0">${prettyDate(b.date)} | ${b.slot} | ${v ? v.name : "?"}</p>
       <p class="hint">${going} of ${limit} places taken | <span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></p>
       ${paymentLine}
+      <button class="btn sm secondary" style="margin-top:8px" onclick="toggleParticipantsTable(${b.id})">📋 View participant list (${going})</button>
+      <div id="participantsTable-${b.id}" style="display:none; margin-top:10px">${buildOrganizerParticipantsTable(b)}</div>
     </div>`;
   }).join("") : '<div class="empty">You have not organized any events yet. Book a venue from the Venues tab!</div>';
+}
+
+/* ---------- organizer: participant list table ---------- */
+function toggleParticipantsTable(bookingId){
+  const wrap = document.getElementById("participantsTable-" + bookingId);
+  if (!wrap) return;
+  const showing = wrap.style.display !== "none";
+  wrap.style.display = showing ? "none" : "block";
+  if (!showing) {
+    const b = bookings.find(x => x.id === bookingId);
+    if (b) wrap.innerHTML = buildOrganizerParticipantsTable(b);
+  }
+}
+function buildOrganizerParticipantsTable(b){
+  const parts = b.participants || [];
+  if (!parts.length) return '<div class="empty">No participants have joined yet.</div>';
+  // team events: group rows by team; normal events: one plain table
+  if (b.teamEvent) {
+    const teams = b.teams || [];
+    const withTeam = new Set(teams.flatMap(t => (t.members || []).map(m => m.email)));
+    let rows = teams.map((t, i) => {
+      const members = (t.members || []).map(m => parts.find(p => p.email === m.email)).filter(Boolean);
+      const memberRows = members.map(m => orgPartRow(m, "Team " + String.fromCharCode(65 + (i % 26)) + " (" + t.code + ")")).join("");
+      return memberRows ? `<tr><td colspan="5" style="background:var(--primary-light); font-weight:700">Team ${String.fromCharCode(65 + (i % 26))} — ${t.code} (${members.length}/${b.teamSize})</td></tr>${memberRows}` : "";
+    }).join("") + parts.filter(p => !withTeam.has(p.email)).map(p => orgPartRow(p, "-")).join("");
+    return `<table><tr><th>#</th><th>Participant</th><th>Course</th><th>Team</th><th>Payment</th></tr>${rows}</table>`;
+  }
+  let counter = 0;
+  const rows = parts.map(p => `<tr><td>${++counter}</td><td><b>${p.name}</b><br><small style="color:var(--gray-500)">${p.email}</small></td><td><small>${p.course || "-"}</small></td><td>${badgeForPayment(p.paymentStatus)}</td></tr>`).join("");
+  return `<table><tr><th>#</th><th>Participant</th><th>Course</th><th>Payment</th></tr>${rows}</table>`;
+}
+function orgPartRow(p, teamCell){
+  const receiptImg = p.receipt ? `<br><img src="/${p.receipt}" alt="receipt" onclick="openReceiptFull('${p.receipt}')" style="max-width:80px; max-height:80px; object-fit:cover; border-radius:6px; border:1px solid var(--gray-200); margin-top:4px; cursor:zoom-in">` : "";
+  return `<tr>
+    <td><b>${p.name}</b><br><small style="color:var(--gray-500)">${p.email}</small>${p.paymentNote ? `<br><small style="color:var(--gray-500)">Ref: ${p.paymentNote}</small>` : ""}${p.receipt ? receiptImg : ""}</td>
+    <td><small>${p.course || "-"}</small></td>
+    <td>${teamCell}</td>
+    <td>${badgeForPayment(p.paymentStatus)}</td>
+  </tr>`;
+}
+function badgeForPayment(st){
+  if (st === "paid") return '<span class="badge approved" style="text-transform:none">Paid</span>';
+  if (st === "submitted") return '<span class="badge pending" style="text-transform:none">Awaiting confirm</span>';
+  if (st === "rejected") return '<span class="badge rejected" style="text-transform:none">Rejected</span>';
+  return '<span class="badge" style="text-transform:none; background:var(--gray-200); color:var(--gray-700)">Not paid</span>';
 }
 
 /* ---------- calendar ---------- */
