@@ -722,6 +722,10 @@ function openJoinModal(bookingId){
     <input id="joinName" value="${session.name}">
     <label>Course / Faculty</label>
     <input id="joinCourse" placeholder="e.g. Bachelor of Computer Science (FAKUM)">
+    <label>Year of study</label>
+    <input id="joinYear" placeholder="e.g. Year 1">
+    <label>Contact number</label>
+    <input id="joinContact" type="tel" placeholder="e.g. 012-345 6789">
     <button class="btn success" onclick="confirmJoin(${bookingId})">Confirm Participation</button>
     <button class="btn secondary" onclick="closeModal()">Cancel</button>
   `);
@@ -732,8 +736,12 @@ async function confirmJoin(bookingId){
   if (!b) return;
   const name = $("joinName").value.trim();
   const course = $("joinCourse").value.trim();
+  const year = $("joinYear") ? $("joinYear").value.trim() : "";
+  const contact = $("joinContact") ? $("joinContact").value.trim() : "";
   if (!name) { toast("Please enter your name."); return; }
   if (!course) { toast("Please enter your course/faculty."); return; }
+  if (!year) { toast("Please enter your year of study."); return; }
+  if (!contact) { toast("Please enter your contact number."); return; }
   // team selection (only for team events)
   let teamAction = "", teamCode = "";
   if (b.teamEvent) {
@@ -746,7 +754,7 @@ async function confirmJoin(bookingId){
   }
   try {
     // join FIRST (creates the participation), then submit the payment details
-    const r = await api("/api/join", { bookingId, email: session.email, name, course, teamAction, teamCode });
+    const r = await api("/api/join", { bookingId, email: session.email, name, course, year, contact, teamAction, teamCode });
     if (b.paymentRequired) {
       const payNote = $("joinPayNote") ? $("joinPayNote").value.trim() : "";
       const payFile = $("joinPayReceipt") && $("joinPayReceipt").files && $("joinPayReceipt").files[0];
@@ -1177,14 +1185,14 @@ function buildOrganizerParticipantsTable(b){
     return `<table><tr><th>#</th><th>Participant</th><th>Course</th><th>Team</th><th>Payment</th></tr>${rows}</table>`;
   }
   let counter = 0;
-  const rows = parts.map(p => `<tr><td>${++counter}</td><td><b>${p.name}</b><br><small style="color:var(--gray-500)">${p.email}</small></td><td><small>${p.course || "-"}</small></td><td>${badgeForPayment(p.paymentStatus)}</td></tr>`).join("");
-  return `<table><tr><th>#</th><th>Participant</th><th>Course</th><th>Payment</th></tr>${rows}</table>`;
+  const rows = parts.map(p => `<tr><td>${++counter}</td><td><b>${p.name}</b><br><small style="color:var(--gray-500)">${p.email}</small></td><td><small>${p.course || "-"}</small><br><small style="color:var(--gray-500)">${p.year || ""}</small></td><td><small>${p.contact || "-"}</small></td><td>${badgeForPayment(p.paymentStatus)}</td></tr>`).join("");
+  return `<table><tr><th>#</th><th>Participant</th><th>Course / Year</th><th>Contact</th><th>Payment</th></tr>${rows}</table>`;
 }
 function orgPartRow(p, teamCell){
   const receiptImg = p.receipt ? `<br><img src="/${p.receipt}" alt="receipt" onclick="openReceiptFull('${p.receipt}')" style="max-width:80px; max-height:80px; object-fit:cover; border-radius:6px; border:1px solid var(--gray-200); margin-top:4px; cursor:zoom-in">` : "";
   return `<tr>
     <td><b>${p.name}</b><br><small style="color:var(--gray-500)">${p.email}</small>${p.paymentNote ? `<br><small style="color:var(--gray-500)">Ref: ${p.paymentNote}</small>` : ""}${p.receipt ? receiptImg : ""}</td>
-    <td><small>${p.course || "-"}</small></td>
+    <td><small>${p.course || "-"}${p.year ? " · " + p.year : ""}</small><br><small style="color:var(--gray-500)">${p.contact || ""}</small></td>
     <td>${teamCell}</td>
     <td>${badgeForPayment(p.paymentStatus)}</td>
   </tr>`;

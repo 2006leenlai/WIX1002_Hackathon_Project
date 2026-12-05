@@ -840,6 +840,8 @@ public static class Participation {
     private int bookingId;
     private String name;
     private String course;
+    private String year = "";
+    private String contact = "";
     private long joinedAt;
     private boolean reminded;
     private String paymentStatus = "";   // "" | pending | submitted | paid | rejected
@@ -848,11 +850,13 @@ public static class Participation {
     private long paymentRejectedAt = 0;
     private String teamCode = "";        // team code when joining a team event
 
-    public Participation(String email, int bookingId, String name, String course, long joinedAt, boolean reminded) {
+    public Participation(String email, int bookingId, String name, String course, String year, String contact, long joinedAt, boolean reminded) {
         this.email = email;
         this.bookingId = bookingId;
         this.name = name;
         this.course = course;
+        this.year = year;
+        this.contact = contact;
         this.joinedAt = joinedAt;
         this.reminded = reminded;
     }
@@ -874,12 +878,16 @@ public static class Participation {
     public void setPaymentRejectedAt(long t) { this.paymentRejectedAt = t; }
     public String getTeamCode() { return teamCode; }
     public void setTeamCode(String c) { this.teamCode = c == null ? "" : c; }
+    public String getYear() { return year; }
+    public void setYear(String y) { this.year = y == null ? "" : y; }
+    public String getContact() { return contact; }
+    public void setContact(String c) { this.contact = c == null ? "" : c; }
 
     /** File format: PARTICIPATION,email,bookingId,name,course,joinedAt,reminded,paymentStatus,paymentNote,receipt,paymentRejectedAt */
     public String toFileString() {
         return "PARTICIPATION," + email + "," + bookingId + "," + name + "," + course.replace(",", ";") + "," + joinedAt + "," + reminded
              + "," + paymentStatus + "," + paymentNote.replace(",", ";") + "," + receipt.replace(",", ";") + "," + paymentRejectedAt
-             + "," + teamCode;
+             + "," + teamCode + "," + year.replace(",", ";") + "," + contact.replace(",", ";");
     }
 }
 
@@ -1297,12 +1305,13 @@ public static class FileManager {
                             // ,reminded[,paymentStatus,paymentNote,receipt,paymentRejectedAt]
                             // negative bookingId = team member (teamId = -bookingId)
                             Participation pp = new Participation(f[1], Integer.parseInt(f[2]),
-                                    f[3], f[4], Long.parseLong(f[5]), Boolean.parseBoolean(f[6]));
+                                    f[3], f[4], "", "", Long.parseLong(f[5]), Boolean.parseBoolean(f[6]));
                             if (f.length > 7) pp.setPaymentStatus(f[7]);
                             if (f.length > 8) pp.setPaymentNote(f[8]);
                             if (f.length > 9) pp.setReceipt(f[9]);
                             if (f.length > 10) pp.setPaymentRejectedAt(Long.parseLong(f[10]));
                             if (f.length > 11) pp.setTeamCode(f[11]);
+                            if (f.length > 13) { pp.setYear(f[12]); pp.setContact(f[13]); }
                             if (pp.getBookingId() < 0) store.addTeamMember(pp);
                             else store.addParticipation(pp);
                             break;
@@ -1642,7 +1651,7 @@ public static class CampusEventService {
 
     // ---------------- participation ----------------
 
-    public String join(int bookingId, String email, String name, String course, String teamAction, String teamCodeIn)
+    public String join(int bookingId, String email, String name, String course, String year, String contact, String teamAction, String teamCodeIn)
             throws NotFoundException, EventFullException, InvalidInputException, NotParticipatingException, InvalidTeamCodeException, TeamFullException {
         Booking b = store.findBooking(bookingId);
         if (!b.getStatus().equals(Booking.APPROVED)) throw new InvalidInputException("Event is not open for joining yet.");
@@ -1652,6 +1661,8 @@ public static class CampusEventService {
         int limit = b.getPaxLimit() > 0 ? b.getPaxLimit() : b.getHeadcount();
         int going = store.countParticipations(bookingId);
         if (going >= limit) throw new EventFullException(b.getEventName(), limit);  // "Sorry, we are full!"
+        if (year == null || year.trim().isEmpty()) throw new InvalidInputException("Please enter your year of study.");
+        if (contact == null || !contact.trim().matches("[0-9+() -.]{7,}")) throw new InvalidInputException("Please enter a valid contact number (e.g. 012-345 6789).");
         if (store.isParticipating(email, bookingId)) throw new NotParticipatingException(email, "already joined");
 
         // team registration: for team events the participant creates a new team
@@ -1665,7 +1676,7 @@ public static class CampusEventService {
                 if (store.countTeamMembers(t.getId()) >= size)
                     throw new TeamFullException(t.getTeamName(), size);
                 teamCode = t.getCode();
-                store.addTeamMember(new Participation(email.trim().toLowerCase(), -t.getId(), name.trim(), course.trim(), System.currentTimeMillis(), false));
+                store.addTeamMember(new Participation(email.trim().toLowerCase(), -t.getId(), name.trim(), course.trim(), year.trim(), contact.trim(), System.currentTimeMillis(), false));
             } else {
                 // create a new team with a short unique code
                 String chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -1680,12 +1691,12 @@ public static class CampusEventService {
                 Team t = new Team(store.nextTeamId(), bookingId, teamCode, "Team " + teamCode.substring(5),
                         email, name.trim(), size);
                 store.addTeam(t);
-                store.addTeamMember(new Participation(email.trim().toLowerCase(), -t.getId(), name.trim(), course.trim(), System.currentTimeMillis(), false));
+                store.addTeamMember(new Participation(email.trim().toLowerCase(), -t.getId(), name.trim(), course.trim(), year.trim(), contact.trim(), System.currentTimeMillis(), false));
             }
         }
 
         // participant record: payment status starts pending for paid events; teamCode saved
-        Participation np = new Participation(email.trim().toLowerCase(), bookingId, name.trim(), course.trim(), System.currentTimeMillis(), false);
+        Participation np = new Participation(email.trim().toLowerCase(), bookingId, name.trim(), course.trim(), year.trim(), contact.trim(), System.currentTimeMillis(), false);
         if (b.isPaymentRequired()) np.setPaymentStatus("pending");
         np.setTeamCode(teamCode);
         store.addParticipation(np);
@@ -1773,9 +1784,9 @@ public static class CampusEventService {
                 email, name.trim(), b.getTeamSize());
         store.addTeam(t);
         // captain is the first member
-        store.addTeamMember(new Participation(email, -t.getId(), name.trim(), course == null ? "" : course.trim(), System.currentTimeMillis(), false));
+        store.addTeamMember(new Participation(email, -t.getId(), name.trim(), course == null ? "" : course.trim(), "", "", System.currentTimeMillis(), false));
         // also counts as event participation
-        store.addParticipation(new Participation(email, bookingId, name.trim(), course == null ? "" : course.trim(), System.currentTimeMillis(), false));
+        store.addParticipation(new Participation(email, bookingId, name.trim(), course == null ? "" : course.trim(), "", "", System.currentTimeMillis(), false));
         persist();
         return "{\"teamId\":" + t.getId() + ",\"code\":\"" + t.getCode() + "\",\"teamName\":\"" + teamName.trim() + "\"}";
     }
@@ -1791,8 +1802,8 @@ public static class CampusEventService {
         Team t = store.findTeamByCode(code == null ? "" : code.trim(), bookingId);
         if (t == null) throw new InvalidTeamCodeException("No team found with code " + code + " for this event.");
         if (store.countTeamMembers(t.getId()) >= t.getMaxSize()) throw new TeamFullException(t.getTeamName(), t.getMaxSize());
-        store.addTeamMember(new Participation(email, -t.getId(), name.trim(), course == null ? "" : course.trim(), System.currentTimeMillis(), false));
-        store.addParticipation(new Participation(email, bookingId, name.trim(), course == null ? "" : course.trim(), System.currentTimeMillis(), false));
+        store.addTeamMember(new Participation(email, -t.getId(), name.trim(), course == null ? "" : course.trim(), "", "", System.currentTimeMillis(), false));
+        store.addParticipation(new Participation(email, bookingId, name.trim(), course == null ? "" : course.trim(), "", "", System.currentTimeMillis(), false));
         persist();
         return "{\"joined\":true,\"teamName\":\"" + t.getTeamName() + "\",\"code\":\"" + t.getCode() + "\"}";
     }
@@ -2305,6 +2316,8 @@ public static class CampusEventService {
             parts.append("{\"email\":").append(Json.str(p.getEmail()))
                  .append(",\"name\":").append(Json.str(p.getName()))
                  .append(",\"course\":").append(Json.str(p.getCourse()))
+                 .append(",\"year\":").append(Json.str(p.getYear()))
+                 .append(",\"contact\":").append(Json.str(p.getContact()))
                  .append(",\"paymentStatus\":").append(Json.str(p.getPaymentStatus()))
                  .append(",\"paymentNote\":").append(Json.str(p.getPaymentNote()))
                  .append(",\"receipt\":").append(Json.str(p.getReceipt()))
@@ -2348,7 +2361,9 @@ public static class CampusEventService {
                 if (!fm) teamSb.append(",");
                 teamSb.append("{\"email\":").append(Json.str(tm.getEmail()))
                       .append(",\"name\":").append(Json.str(tm.getName()))
-                      .append(",\"course\":").append(Json.str(tm.getCourse())).append("}");
+                      .append(",\"course\":").append(Json.str(tm.getCourse()))
+                      .append(",\"year\":").append(Json.str(tm.getYear()))
+                      .append(",\"contact\":").append(Json.str(tm.getContact())).append("}");
                 fm = false;
             }
             teamSb.append("]}");
@@ -2660,6 +2675,7 @@ public static class Server {
             String b = bodyOf(ex);
             return service.join((int) num(field(b, "bookingId")),
                     field(b, "email"), field(b, "name"), field(b, "course"),
+                    field(b, "year"), field(b, "contact"),
                     field(b, "teamAction"), field(b, "teamCode"));
         });
         route(server, "/api/leave/request", ex -> {
