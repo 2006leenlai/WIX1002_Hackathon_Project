@@ -2188,6 +2188,21 @@ public static class CampusEventService {
             String key = ACTIVITY_TYPES[i].split(" / ")[0].toLowerCase();
             if (q.contains(key)) { activity = ACTIVITY_TYPES[i]; break; }
         }
+        // broader keyword mapping so natural phrasing works (e.g. "swimming competition")
+        if (activity.isEmpty()) {
+            if (q.contains("swim") || q.contains("futsal") || q.contains("badminton") || q.contains("basketball")
+                || q.contains("football") || q.contains("sport") || q.contains("volleyball") || q.contains("tennis")
+                || q.contains("athletic") || q.contains("tournament") || q.contains("match"))
+                activity = "Sports";
+            else if (q.contains("concert") || q.contains("performance") || q.contains("stage") || q.contains("drama") || q.contains("sing"))
+                activity = "Concert / Performance";
+            else if (q.contains("exam") || q.contains("test") && q.contains("final"))
+                activity = "Exam";
+            else if (q.contains("ceremony") || q.contains("graduation") || q.contains("convocation"))
+                activity = "Ceremony";
+            else if (q.contains("study") || q.contains("revision") || q.contains("discussion"))
+                activity = "Study Group";
+        }
         if (hc > 0 || !activity.isEmpty()) {
             StringBuilder sb = new StringBuilder("Based on our venue database, here are suggestions:\n");
             String date = "", slot = "";
@@ -2233,6 +2248,14 @@ public static class CampusEventService {
         Venue[] considered = new Venue[DataStore.MAX];
         int n = 0;
 
+        // pass 1: count venues that actually support the requested activity.
+        // If any exist, unsuitable venues are excluded entirely instead of
+        // being suggested just because they are big enough.
+        boolean anySupports = false;
+        for (int i = 0; i < count; i++) {
+            if (store.getVenues()[i].supportsActivity(activity)) { anySupports = true; break; }
+        }
+
         for (int i = 0; i < count; i++) {
             Venue v = store.getVenues()[i];
             int score = 0;
@@ -2242,6 +2265,30 @@ public static class CampusEventService {
                 score += 40;
                 why.append("Suitable for ").append(activity);
             } else {
+                if (anySupports) {
+                    why.append("Not suitable for ").append(activity);
+                    why.append("; ");
+                    // capacity check still appended below but venue will be excluded
+                    if (v.getCapacity() >= headcount && v.getCapacity() <= headcount * 2) {
+                        why.append("Capacity ").append(v.getCapacity()).append(" fits ").append(headcount).append(" students well");
+                    } else if (v.getCapacity() >= headcount) {
+                        why.append("Capacity ").append(v.getCapacity()).append(" is enough but large");
+                    } else {
+                        why.append("Too small (capacity ").append(v.getCapacity()).append(" < ").append(headcount).append(")");
+                    }
+                    why.append("; ");
+                    boolean busy2 = false;
+                    for (int j = 0; j < store.getBookingCount(); j++) {
+                        Booking b2 = store.getBookings()[j];
+                        if (b2.getVenueId() == v.getId() && b2.getDate().equals(date)
+                                && (slot == null || slot.isEmpty() || b2.getSlot().equals(slot))
+                                && !b2.getStatus().equals(Booking.REJECTED)) {
+                            busy2 = true; break;
+                        }
+                    }
+                    why.append(busy2 ? "Already booked on " + date : (slot == null || slot.isEmpty() ? "Whole day is free on " + date : slot + " is free on " + date));
+                    continue;   // skip: venue cannot host this activity
+                }
                 why.append("Not typically used for ").append(activity);
             }
             why.append("; ");
