@@ -916,10 +916,13 @@ function chatbotGreet(){
   chatbotAddMsg("bot", "Hi! 👋 I'm the CampusEvent assistant.", false);
   chatbotAddMsg("bot", "Tell me about your event — how many students and what activity — and I'll suggest venues. 🤖", false);
 }
-function chatbotAddMsg(who, text, save = true){
+function chatbotAddMsg(who, text, save = true, source = null){
   const box = $("chatbotMessages");
   const div = document.createElement("div");
-  div.className = "chatbot-bubble " + who;
+  // tag AI answers with their source (gemini / fallback) for transparency
+  const srcTag = (source && who === "bot" && !box.children.length === false) ? "" : "";
+  div.className = "chatbot-bubble " + who + (source === "fallback" ? " src-fallback" : "");
+  if (source === "gemini") div.classList.add("src-gemini");
   div.textContent = text;
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
@@ -927,7 +930,7 @@ function chatbotAddMsg(who, text, save = true){
 }
 /* long AI answers are split into several short bubbles (like real chat):
  * each paragraph or bullet group becomes its own bubble */
-function chatbotAddSplit(who, text, save = true){
+function chatbotAddSplit(who, text, save = true, source = null){
   // split the reply into chat-sized bubbles: one per paragraph or bullet line
   const rawLines = String(text).split("\n");
   const parts = [];
@@ -943,8 +946,8 @@ function chatbotAddSplit(who, text, save = true){
   });
   if (current.length) parts.push(current.join("\n").trim());
   const clean = parts.map(s => s.trim()).filter(Boolean);
-  if (clean.length <= 1) { chatbotAddMsg(who, text, save); return; }
-  clean.forEach(part => chatbotAddMsg(who, part, save));
+  if (clean.length <= 1) { chatbotAddMsg(who, text, save, source); return; }
+  clean.forEach(part => chatbotAddMsg(who, part, save, source));
 }
 async function sendChatbotMsg(){
   const input = $("chatbotInput");
@@ -963,170 +966,28 @@ async function sendChatbotMsg(){
   // 1) try the real LLM (Gemini) via the Java backend — it does the calling,
   //    prompt engineering and venue-context feeding server-side
   let reply = null;
+  let replySource = null;
   try {
     // recent turns as "user\u001Fbot\u001F..." (unit separator char never appears in normal text)
     const history = [...box.querySelectorAll(".chatbot-bubble:not(:last-child)")]
       .slice(-6).map(d => d.textContent).join("\u001F");
     const r = await api("/api/chatbot", { question: text, history, email: session.email });
-    if (r.source === "gemini" && r.answer) reply = r.answer;
+    // the Java backend decides: Gemini reply OR its own Java rule-based fallback.
+    // Both come from the backend — business logic stays in Java (per requirements).
+    if (r.answer) { reply = r.answer; replySource = r.source; }
   } catch (e) { /* backend unreachable or not a student — fall through */ }
 
-  // 2) fallback: built-in rule-based assistant (no API key / no internet)
+  // 2) fallback: backend unreachable entirely — show a clear offline message
   if (!reply) {
     await new Promise(r => setTimeout(r, 350));
-    reply = chatbotReply(text);
+    reply = "⚠️ Cannot reach the CampusEvent server. Please make sure the Java backend is running, then try again.";
+    replySource = "offline";
   }
   typing.remove();
-  chatbotAddSplit("bot", reply);
+  chatbotAddSplit("bot", reply, true, replySource);
 }
 
-/* ---------- intent detection ---------- */
-function chatbotReply(raw){
-  const msg = " " + raw.toLowerCase() + " ";
-  const has = (...words) => words.some(w => msg.includes(w));
-
-  // greetings
-  if (has("hello", "hi ", " hey", "good morning", "good afternoon", "assalam")) {
-    return "Hello! 😊 How can I help? Tell me about your event (how many students, what activity) and I'll suggest venues.";
-  }
-  if (has("thank", "tq", "terima kasih")) {
-    return "You're welcome! 🤖 Good luck with your event. Ask me anytime.";
-  }
-
-  // "my bookings" intent
-  if (has("my booking", "my request", "my event", "my status", "booked before", "my requests")) {
-    if (!session) return "You're not logged in. Log in with your @siswa.um.edu.my email first, then ask me again and I can check your bookings. 🔐";
-    const mine = bookings.filter(b => b.organizer === user || b.requesterEmail === session.email);
-    if (!mine.length) return "You have no booking requests yet. 📋 Tell me about your event (e.g. \"venue for 50 students, club meeting\") and I'll suggest one you can book.";
-    return "Your booking requests:\n" + mine.slice(0, 5).map(b => {
-      const v = venueById(b.venueId);
-      return `• "${b.eventName}" — ${v ? v.name : "?"}, ${b.date} ${b.slot} — ${b.status}`;
-    }).join("\n") + "\n\nYou can edit or cancel them in the My Bookings tab. ✏️";
-  }
-
-  // events joining intent
-  if (has("join", "participate", "attend", "going to")) {
-    const evs = confirmedEvents().slice(0, 5);
-    if (!evs.length) return "There are no confirmed upcoming events right now. Check back soon! 📅";
-    return "Here are the upcoming confirmed events you can join:\n" + evs.map(b => {
-      const v = venueById(b.venueId);
-      return `• "${b.eventName}" — ${v ? v.name : "?"}, ${b.date} ${b.slot} (${b.going || 0}/${b.paxLimit || b.headcount} places taken)`;
-    }).join("\n") + "\n\nUse the Participate button on the Discover page to join. 🙌";
-  }
-
-  // how to book / help
-  if (has("how to book", "how do i book", "how can i book", "book a venue", "make a booking", "help")) {
-    return "How to book a venue:\n1. Go to the Venues tab 🏛️\n2. Click a venue card\n3. Pick a date and click an available time slot\n4. Fill in the event details and submit\n\nThe admin will approve your request and you'll get a notification. 💬\n\nOr just tell me what you need — e.g. \"venue for 80 students, seminar\" — and I'll recommend options.";
-  }
-
-  // time-slot question about a specific venue
-  if (has("slot", "time slot", "what time", "available time", "opening hour")) {
-    const v = findVenueInText(raw);
-    if (v) {
-      const slots = (v.availableSlots && v.availableSlots.length) ? v.availableSlots : TIME_SLOTS;
-      return `${v.name} is available for: ${slots.join(", ")}. ⏰\nOpen the Venues tab and click the venue to see which slots are still free on your date.`;
-    }
-    return "Time slots available across venues: " + TIME_SLOTS.join(", ") + ". ⏰\nTell me a venue name (e.g. \"DTC slots\") and I'll show that venue's times.";
-  }
-
-  // capacity question about a specific venue
-  if (has("capacity", "how many people", "how many students", "seats", "fit") && findVenueInText(raw)) {
-    const v = findVenueInText(raw);
-    return `${v.name} has a capacity of ${v.capacity} students. 👥\nFacilities: ${v.facilities || "-"}\nSuitable for: ${(v.activities || []).join(", ") || "-"}`;
-  }
-
-  // facilities question (with or without venue)
-  if (has("projector", "whiteboard", "sound system", "pa system", "stage", "pool", "court", "field", "3d print", "facilit")) {
-    const kw = ["projector", "whiteboard", "sound system", "pa system", "stage", "pool", "court", "field", "3d print"].find(k => msg.includes(k));
-    const matches = venues.filter(v => (v.facilities || "").toLowerCase().includes(kw));
-    if (matches.length) {
-      return `Venues with "${kw}":\n` + matches.slice(0, 5).map(v => `• ${v.name} — 👥 ${v.capacity} seats`).join("\n") + "\n\nWant details on any of these? 🤖";
-    }
-  }
-
-  // activity-type venue search
-  const activityHit = ACTIVITY_TYPES.find(t => t && t !== "" && msg.includes(t.toLowerCase().split(" / ")[0]));
-  if (activityHit || has("lecture", "seminar", "workshop", "meeting", "sport", "concert", "performance", "exam", "ceremony", "study group", "swim", "football", "futsal", "basketball", "theatre", "drama")) {
-    let activity = activityHit;
-    if (!activity) {
-      if (has("lecture", "seminar")) activity = "Lecture / Seminar";
-      else if (has("workshop")) activity = "Workshop";
-      else if (has("meeting")) activity = "Club Meeting";
-      else if (has("sport", "swim", "football", "futsal", "basketball")) activity = "Sports";
-      else if (has("concert", "performance", "theatre", "drama")) activity = "Concert / Performance";
-      else if (has("exam")) activity = "Exam";
-      else if (has("ceremony")) activity = "Ceremony";
-      else if (has("study group")) activity = "Study Group";
-    }
-    const hc = extractNumber(raw);
-    return recommendChatbot(activity, hc);
-  }
-
-  // venue capacity / "venue for N students" without explicit activity
-  const hcOnly = extractNumber(raw);
-  if (hcOnly && has("venue", "hall", "room", "place", "book")) {
-    return recommendChatbot(null, hcOnly);
-  }
-
-  // specific venue mentioned -> describe it
-  const venueHit = findVenueInText(raw);
-  if (venueHit) {
-    return `${venueHit.name}\n👥 Capacity: ${venueHit.capacity} students\n🛠 Facilities: ${venueHit.facilities || "-"}\n🎯 Suitable for: ${(venueHit.activities || []).join(", ") || "-"}\n⏰ Time slots: ${((venueHit.availableSlots && venueHit.availableSlots.length) ? venueHit.availableSlots : TIME_SLOTS).join(", ")}\n\nOpen the Venues tab to book it!`;
-  }
-
-  // list all venues
-  if (has("list all", "all venues", "how many venues", "what venues", "show venues")) {
-    return `We have ${venues.length} venues:\n` + venues.slice(0, 15).map(v => `• ${v.name} — 👥 ${v.capacity} seats`).join("\n");
-  }
-
-  // fallback
-  return "Hmm, I'm not sure I understood that. 🤔 I can help you with:\n\n• Venue recommendations — e.g. \"I need a venue for 100 students for a workshop\"\n• Venue details — capacity, facilities, time slots\n• Your bookings and how to book\n• Joining events\n\nWhat are you looking for?";
-}
-
-/* ---------- helpers ---------- */
-function findVenueInText(raw){
-  const m = raw.toLowerCase();
-  let best = null;
-  for (const v of venues) {
-    const name = v.name.toLowerCase();
-    // match full name, or a distinctive part (DTC, Makerspace, Cube Room…)
-    if (m.includes(name) || m.includes(name.split("(")[0].trim()) && name.includes("(")) { best = v; break; }
-  }
-  if (best) return best;
-  // short aliases
-  const aliases = [["dtc", "Dewan Tunku Canselor"], ["dewan", "Dewan"], ["auditorium", "Auditorium"], ["cube", "Cube"], ["makerspace", "Makerspace"], ["pool", "Pool"], ["futsal", "Futsal"], ["basketball", "Basketball"], ["field", "Field"], ["stadium", "Stadium"], ["theatre", "Theatre"], ["meeting room", "Meeting Room"], ["lecture hall", "Lecture Hall"], ["senduduk", "Senduduk"], ["rumah universiti", "Rumah Universiti"]];
-  for (const [k, namePart] of aliases) {
-    if (m.includes(k)) {
-      const hit = venues.find(v => v.name.toLowerCase().includes(namePart.toLowerCase()));
-      if (hit) return hit;
-    }
-  }
-  return null;
-}
-function extractNumber(raw){
-  const words = raw.toLowerCase().split(/[^a-z0-9]+/);
-  const nums = words.map(w => parseInt(w, 10)).filter(n => !isNaN(n) && n > 0 && n < 5000);
-  // also "100+" style or plain digits
-  return nums.length ? Math.max(...nums) : 0;
-}
-function recommendChatbot(activity, hc){
-  const matches = venues.filter(v =>
-    (!activity || (v.activities || []).includes(activity)) &&
-    (!hc || v.capacity >= hc)
-  ).sort((a, b) => a.capacity - b.capacity); // smallest venue that fits = best match
-  if (!matches.length) {
-    return "I couldn't find a venue matching that. 🙁 Try a smaller headcount or a different activity type.";
-  }
-  const best = matches.slice(0, 3);
-  let out = hc
-    ? (activity ? `For ${activity} with ~${hc} students, I'd suggest: 🤖\n` : `For ~${hc} students, I'd suggest: 🤖\n`)
-    : (activity ? `For ${activity}, I'd suggest: 🤖\n` : "Here are some venues: 🤖\n");
-  out += best.map((v, i) =>
-    `${i === 0 ? "⭐" : "•"} ${v.name} — 👥 ${v.capacity} seats, 🛠 ${v.facilities || "-"}, ⏰ ${((v.availableSlots && v.availableSlots.length) ? v.availableSlots.length : 5)} slot(s)`
-  ).join("\n");
-  out += "\n\nOpen the Venues tab and click the venue to book a time slot. Want more details on any of these? Just ask!";
-  return out;
-}
+/* intent detection helpers removed - AI business logic handled by the Java backend (AIHelper + ruleFallback) */
 
 /* ---------- Events I'm Organizing ---------- */
 function renderMyOrganizing(){

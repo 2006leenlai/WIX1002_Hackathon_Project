@@ -14,4 +14,4 @@ It compiles `CampusEvent.java` and starts the server, then opens http://localhos
 - CampusEvent.java — ALL Java code in one file (sections marked with //====)
 - web/ — frontend (index.html, app.js, styles.css, manifest.json, icon)
 - data/campusevent.txt — the database file (auto-created, loaded on every start)
-- gemini-key.txt — AI chatbot key (do not share/commit; get a free key at aistudio.google.com/apikey)
+- AI chatbot key: create config.txt with one line GEMINI_API_KEY=your-key (free at aistudio.google.com/apikey)

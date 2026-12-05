@@ -18,7 +18,14 @@ Then open http://localhost:8080
 - `CampusEvent.java` — ALL Java code in ONE file (backend, business logic, AI chatbot, payments, teams)
 - `web/` — frontend (index.html, app.js, styles.css, manifest.json, icon)
 - `data/campusevent.txt` — database file (auto-created, loaded on every start)
-- `gemini-key.txt` — AI chatbot key (NOT included — get a free key at https://aistudio.google.com/apikey and save it as `gemini-key.txt` next to CampusEvent.java)
+- AI chatbot key setup (required for the AI assistant):
+  1. Get a free key at https://aistudio.google.com/apikey
+  2. Create a file named `config.txt` in this folder with ONE line:
+     `GEMINI_API_KEY=your-key-here`
+  3. The AIHelper class reads the key from config.txt at startup.
+     Without it (or without internet), the app catches AIServiceException
+     and shows a fallback message - everything else keeps working.
+  4. Every AI reply shown to a user is logged to `ai_log.txt`.
 
 ## Deploy to Render.com (permanent public website)
 1. Push this repo to GitHub

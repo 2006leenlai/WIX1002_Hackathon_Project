@@ -30,8 +30,24 @@ import java.nio.file.Files;
 
 public class CampusEvent {
 
+    // #### SHARED STATE ####
+    // One DataStore + service shared by BOTH the web server and the console
+    // menu, so changes made in either interface are immediately visible in the other.
+    static DataStore store = new DataStore();
+    static FileManager files;
+    static CampusEventService service;
+
     // #### MAIN ENTRY POINT ####
     public static void main(String[] args) throws Exception {
+        files = new FileManager("data/campusevent.txt");
+        java.io.File dataFile = new java.io.File("data/campusevent.txt");
+        if (dataFile.exists()) {
+            files.load(store);
+        } else {
+            files.createSeedIfMissing(store);   // first run: seed and save
+        }
+        service = new CampusEventService(store, files);
+
         // start the web GUI server in the background (frontend + JSON API)
         Thread webThread = new Thread(() -> {
             try { Server.main(args); }
@@ -50,12 +66,8 @@ public class CampusEvent {
     // #### TEXT MENU (required: reads input with Scanner) ####
     private static void runTextMenu() {
         java.util.Scanner sc = new java.util.Scanner(System.in);
-        DataStore menuStore = new DataStore();
-        FileManager menuFiles = new FileManager("data/campusevent.txt");
-        try { menuFiles.load(menuStore); } catch (Exception e) {
-            System.out.println("[Menu] Could not load data: " + e.getMessage());
-        }
-        CampusEventService menuService = new CampusEventService(menuStore, menuFiles);
+        // uses the SHARED store/service - no separate DataStore instance
+        CampusEventService menuService = service;
 
         System.out.println("==========================================");
         System.out.println("   CampusEvent - Text Menu (Console)");
@@ -76,9 +88,9 @@ public class CampusEvent {
             try {
                 switch (choice) {
                     case "1":
-                        System.out.println("--- All venues (" + menuStore.getVenueCount() + ") ---");
-                        for (int i = 0; i < menuStore.getVenueCount(); i++) {
-                            Venue v = menuStore.getVenues()[i];
+                        System.out.println("--- All venues (" + store.getVenueCount() + ") ---");
+                        for (int i = 0; i < store.getVenueCount(); i++) {
+                            Venue v = store.getVenues()[i];
                             System.out.println(" " + v.getId() + ". " + v.getName()
                                 + " | capacity " + v.getCapacity() + " | " + v.getFacilities());
                         }
@@ -86,8 +98,8 @@ public class CampusEvent {
                     case "2":
                         System.out.print("Minimum capacity: ");
                         int minCap = Integer.parseInt(sc.nextLine().trim());
-                        for (int i = 0; i < menuStore.getVenueCount(); i++) {
-                            Venue v = menuStore.getVenues()[i];
+                        for (int i = 0; i < store.getVenueCount(); i++) {
+                            Venue v = store.getVenues()[i];
                             if (v.getCapacity() >= minCap)
                                 System.out.println(" " + v.getId() + ". " + v.getName() + " (" + v.getCapacity() + " seats)");
                         }
@@ -99,14 +111,16 @@ public class CampusEvent {
                         String ename = sc.nextLine();
                         System.out.print("Your name: ");
                         String oname = sc.nextLine();
+                        System.out.print("Your email (for finding your booking later): ");
+                        String oemail = sc.nextLine().trim();
                         System.out.print("Contact number: ");
                         String cnum = sc.nextLine();
                         System.out.print("Participant limit: ");
                         int plimit = Integer.parseInt(sc.nextLine().trim());
                         System.out.print("Reason: ");
                         String rsn = sc.nextLine();
-                        String result = menuService.createBooking(vid, fmtToday(), CampusEventService.TIME_SLOTS[1], ename,
-                                CampusEventService.ACTIVITY_TYPES[0], plimit, plimit, oname, cnum, "", rsn,
+                        String result = service.createBooking(vid, fmtToday(), CampusEventService.TIME_SLOTS[1], ename,
+                                CampusEventService.ACTIVITY_TYPES[0], plimit, plimit, oname, cnum, oemail, rsn,
                                 false, 0, false, 0, "");
                         System.out.println("Request submitted: " + result);
                         break;
@@ -114,8 +128,8 @@ public class CampusEvent {
                         System.out.print("Your email: ");
                         String myEmail = sc.nextLine().trim();
                         boolean found = false;
-                        for (int i = 0; i < menuStore.getBookingCount(); i++) {
-                            Booking b = menuStore.getBookings()[i];
+                        for (int i = 0; i < store.getBookingCount(); i++) {
+                            Booking b = store.getBookings()[i];
                             if (b.getRequesterEmail() != null && b.getRequesterEmail().equalsIgnoreCase(myEmail)) {
                                 System.out.println(" - " + b.getEventName() + " | " + b.getDate()
                                     + " " + b.getSlot() + " | " + b.getStatus());
@@ -140,14 +154,18 @@ public class CampusEvent {
                     case "6":
                         try {
                             java.io.PrintWriter rep = new java.io.PrintWriter("report.txt");
-                            rep.println("=== CampusEvent daily report ===");
-                            for (int i = 0; i < menuStore.getBookingCount(); i++) {
-                                Booking b = menuStore.getBookings()[i];
+                            rep.println("=== CampusEvent daily report (bookings for " + fmtToday() + ") ===");
+                            int reportCount = 0;
+                            for (int i = 0; i < store.getBookingCount(); i++) {
+                                Booking b = store.getBookings()[i];
+                                if (!b.getDate().equals(fmtToday())) continue;   // today's bookings only
                                 rep.println(b.getEventName() + " | " + b.getDate() + " " + b.getSlot()
-                                    + " | " + b.getStatus() + " | going: " + menuStore.countParticipations(b.getId()));
+                                    + " | " + b.getStatus() + " | going: " + store.countParticipations(b.getId()));
+                                reportCount++;
                             }
+                            rep.println("Total bookings today: " + reportCount);
                             rep.close();
-                            System.out.println("Report saved to report.txt");
+                            System.out.println("Report saved to report.txt (" + reportCount + " bookings for " + fmtToday() + ")");
                         } catch (Exception e) { System.out.println("Report failed: " + e.getMessage()); }
                         break;
                     case "0":
@@ -2025,8 +2043,6 @@ public static class CampusEventService {
 
     // ---------------- AI chatbot (Gemini LLM + rule-based fallback) ----------------
 
-    static final String GEMINI_MODEL = "gemini-3.5-flash-lite";
-    static final String GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/" + GEMINI_MODEL + ":generateContent?key=";
 
     static String geminiApiKey() {
         String key = System.getenv("GEMINI_API_KEY");
@@ -2079,50 +2095,6 @@ public static class CampusEventService {
              + venueContext();
     }
 
-    /** Call the Gemini REST API; returns null on no-key/network error (caller falls back). */
-    String callGemini(String question, String history) {
-        String key = geminiApiKey();
-        if (key == null) return null;
-        String contents = "[{\"role\":\"user\",\"parts\":[{\"text\":" + Json.str(question) + "}]}]";
-        if (history != null && !history.isBlank()) {
-            String[] turns = history.split("\u001F", -1);
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i + 1 < turns.length; i += 2) {
-                sb.append("{\"role\":\"user\",\"parts\":[{\"text\":").append(Json.str(turns[i])).append("}]},")
-                  .append("{\"role\":\"model\",\"parts\":[{\"text\":").append(Json.str(turns[i + 1])).append("}]},");
-            }
-            String hist = sb.toString();
-            if (hist.endsWith(",")) hist = hist.substring(0, hist.length() - 1);
-            if (!hist.isEmpty()) contents = "[" + hist + ",{\"role\":\"user\",\"parts\":[{\"text\":" + Json.str(question) + "}]}]";
-        }
-        String requestBody = "{\"system_instruction\":{\"parts\":[{\"text\":" + Json.str(systemPrompt()) + "}]},\"contents\":" + contents + "}";
-        try {
-            java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
-                    .connectTimeout(java.time.Duration.ofSeconds(10)).build();
-            java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create(GEMINI_URL + key))
-                    .header("Content-Type", "application/json")
-                    .timeout(java.time.Duration.ofSeconds(25))
-                    .POST(java.net.http.HttpRequest.BodyPublishers.ofString(requestBody, java.nio.charset.StandardCharsets.UTF_8))
-                    .build();
-            java.net.http.HttpResponse<String> resp = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() != 200) return null;
-            String body = resp.body();
-            int ti = body.indexOf("\"text\":");
-            if (ti < 0) return null;
-            int qs = body.indexOf('"', ti + 7);
-            StringBuilder sb = new StringBuilder();
-            for (int i = qs + 1; i < body.length(); i++) {
-                char c = body.charAt(i);
-                if (c == '\\') { i++; continue; }
-                if (c == '"') break;
-                sb.append(c);
-            }
-            return sb.toString();
-        } catch (Exception e) {
-            return null;
-        }
-    }
 
     /** AI chatbot entry: every AI request routes through AIHelper.ask (required).
      *  AIHelper uses HttpURLConnection, reads the key from config.txt, throws
