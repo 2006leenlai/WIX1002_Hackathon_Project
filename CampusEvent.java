@@ -39,8 +39,9 @@ public class CampusEvent {
 
     // #### MAIN ENTRY POINT ####
     public static void main(String[] args) throws Exception {
-        files = new FileManager("data/campusevent.txt");
-        java.io.File dataFile = new java.io.File("data/campusevent.txt");
+        String dataPath = args.length > 1 ? args[1] : "data/campusevent.txt";
+        files = new FileManager(dataPath);
+        java.io.File dataFile = new java.io.File(dataPath);
         if (dataFile.exists()) {
             files.load(store);
         } else {
@@ -119,7 +120,7 @@ public class CampusEvent {
                         int plimit = Integer.parseInt(sc.nextLine().trim());
                         System.out.print("Reason: ");
                         String rsn = sc.nextLine();
-                        String result = service.createBooking(vid, fmtToday(), CampusEventService.TIME_SLOTS[1], ename,
+                        String result = service.createBooking(vid, fmtTomorrow(), CampusEventService.TIME_SLOTS[1], ename,
                                 CampusEventService.ACTIVITY_TYPES[0], plimit, plimit, oname, cnum, oemail, rsn,
                                 false, 0, false, 0, "");
                         System.out.println("Request submitted: " + result);
@@ -142,14 +143,14 @@ public class CampusEvent {
                         System.out.print("Ask the AI (e.g. venue for 100 students workshop): ");
                         String q = sc.nextLine();
                         try {
-                            AIHelper ai = new AIHelper();
-                            ai.setSystemPrompt("You are the CampusEvent assistant for Universiti Malaya venue booking. Recommend venues from the database, be short and friendly.");
-                            System.out.println("AI: " + ai.ask(q));
-                        } catch (AIServiceException e) {
-                            // required fallback: clear message, program keeps running
-                            System.out.println("[AI unavailable] " + e.getMessage());
-                            System.out.println("Fallback: use 'List all venues' or 'Search by capacity' instead.");
-                        }
+    AIHelper ai = new AIHelper();
+    ai.setSystemPrompt(service.systemPrompt());
+    System.out.println("AI: " + ai.ask(q));
+} catch (AIServiceException e) {
+    // required fallback: clear message, program keeps running
+    System.out.println("[AI unavailable] " + e.getMessage());
+    System.out.println("Fallback: use 'List all venues' or 'Search by capacity' instead.");
+}  
                         break;
                     case "6":
                         try {
@@ -181,9 +182,12 @@ public class CampusEvent {
         }
     }
 
-    private static String fmtToday() {
-        java.time.LocalDate d = java.time.LocalDate.now().plusDays(1);
-        return d.toString();
+        private static String fmtToday() {
+        return java.time.LocalDate.now().toString();
+    }
+
+    private static String fmtTomorrow() {
+        return java.time.LocalDate.now().plusDays(1).toString();
     }
 
     // The old Server.java main() is inlined by the merge script below.
@@ -295,13 +299,28 @@ public class CampusEvent {
 
                 // parse candidates[0].content.parts[0].text with String methods only
                 String json = response.toString();
+                System.out.println("[AI debug] " + json);
                 int textIdx = json.indexOf("\"text\":");
                 if (textIdx < 0) throw new AIServiceException("AI service returned an empty reply.");
                 int start = json.indexOf('"', textIdx + 7);
                 StringBuilder sb = new StringBuilder();
                 for (int i = start + 1; i < json.length(); i++) {
                     char c = json.charAt(i);
-                    if (c == '\\') { i++; sb.append(json.charAt(i)); continue; }
+                    if (c == '\\') {
+                    i++;
+                 char escaped = json.charAt(i);
+
+                if (escaped == 'n') {
+             sb.append('\n');
+             } else if (escaped == 't') {
+        sb.append('\t');
+             } else if (escaped == 'r') {
+        sb.append('\r');
+             } else {
+        sb.append(escaped);
+             }
+    continue;
+}
                     if (c == '"') break;
                     sb.append(c);
                 }
@@ -2089,7 +2108,9 @@ public static class CampusEventService {
              + "Answer ONLY from the venue data provided below - never invent venues, capacities or facilities. "
              + "If the answer is not in the data, say so honestly and suggest what the student can do instead. "
              + "Keep answers short (max ~150 words), friendly, and use a bullet list when recommending venues. "
-             + "Recommend the smallest venue that fits the requested headcount. "
+             + "Never recommend a venue whose capacity is below the requested number of participants. "
+             + "Recommend the smallest suitable venue that can accommodate all participants. "
+             + "Use plain text without Markdown formatting. "
              + "Tell students to book via the Venues tab (click a venue, pick a free time slot). "
              + "Reply in the language the student uses (English or Bahasa Melayu).\n\n"
              + venueContext();
@@ -2437,7 +2458,7 @@ public static class CampusEventService {
  */
 public static class Server {
 
-    static DataStore store = new DataStore();
+    static DataStore store = CampusEvent.store;
     static FileManager files;
     static CampusEventService service;
     public static void main(String[] args) throws Exception {
@@ -2450,14 +2471,8 @@ public static class Server {
         }
         String dataPath = args.length > 1 ? args[1] : "data/campusevent.txt";
 
-        files = new FileManager(dataPath);
-        java.io.File dataFile = new java.io.File(dataPath);
-        if (dataFile.exists()) {
-            files.load(store);              // reload saved state (FOP file I/O rule)
-        } else {
-            files.createSeedIfMissing(store); // first run: seed and save to the txt file
-        }
-        service = new CampusEventService(store, files);
+        files = CampusEvent.files;
+        service = CampusEvent.service;
         System.out.println("[Backend] Loaded " + store.getVenueCount() + " venues, "
                 + store.getBookingCount() + " bookings from " + dataPath);
 
