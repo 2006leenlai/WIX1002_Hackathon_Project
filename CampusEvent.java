@@ -145,12 +145,16 @@ public class CampusEvent {
                         try {
                             AIHelper ai = new AIHelper();
                             ai.setSystemPrompt(service.systemPrompt());
-                            System.out.println("AI: " + ai.ask(q));
+                            String answer = ai.ask(q);
+                            AIHelper.logReply(q, answer, "Gemini");
+                            System.out.println("AI: " + answer);
                         } catch (AIServiceException e) {
                             // required fallback: the same rule-based logic as the website chatbot
                             System.out.println("[AI unavailable] " + e.getMessage());
                             System.out.println("Rule-based suggestions instead:");
-                            System.out.println(service.ruleFallback(q));
+                            String answer = service.ruleFallback(q);
+                            AIHelper.logReply(q, answer, "rule-based fallback");
+                            System.out.println(answer);
                         }
                         break;
                     case "6":
@@ -217,7 +221,7 @@ public class CampusEvent {
      * - Uses java.net.HttpURLConnection for the HTTP request
      * - Parses the JSON reply with String methods (indexOf/substring)
      * - Throws AIServiceException when the key or internet is unavailable
-     * - Logs every successful reply shown to a user into ai_log.txt
+     * - The caller logs the user-facing answer once, including fallback answers
      */
     public static class AIHelper {
 
@@ -260,17 +264,36 @@ public class CampusEvent {
             return null;
         }
 
-        /** Logs every AI reply shown to a user into ai_log.txt (required). */
-        private void logReply(String prompt, String reply) {
-            try {
-                java.io.FileWriter log = new java.io.FileWriter("ai_log.txt", true);
-                log.write("---- " + java.time.LocalDateTime.now() + " ---- \n");
-                log.write("PROMPT: " + prompt.replace("\n", " ") + "\n");
-                log.write("REPLY: " + reply.replace("\n", " ") + "\n\n");
-                log.close();
+        /** Appends one user-facing answer without logging identity or chat history. */
+        static synchronized void logReply(String prompt, String reply, String source) {
+            try (java.io.BufferedWriter log = java.nio.file.Files.newBufferedWriter(
+                    java.nio.file.Paths.get("ai_log.txt"),
+                    java.nio.charset.StandardCharsets.UTF_8,
+                    java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.APPEND)) {
+                log.write("---- " + java.time.OffsetDateTime.now() + " ----");
+                log.newLine();
+                log.write("SOURCE: " + source);
+                log.newLine();
+                log.write("PROMPT: " + sanitizeLogText(prompt));
+                log.newLine();
+                log.write("RESPONSE: " + sanitizeLogText(reply));
+                log.newLine();
+                log.newLine();
             } catch (java.io.IOException e) {
                 System.out.println("[AIHelper] Could not write ai_log.txt: " + e.getMessage());
             }
+        }
+
+        private static String sanitizeLogText(String text) {
+            if (text == null) return "";
+            String safe = text.replaceAll(
+                    "(?im)(GEMINI[_ -]?API[_ -]?KEY|API[_ -]?KEY|PASSWORD|PASSWD|SECRET)(?:[\"']?[ \\t]*[:=][ \\t]*[\"']?|[ \\t]+is[ \\t]+)[^\\r\\n]*",
+                    "$1=[REDACTED]");
+            safe = safe.replaceAll("AIza[0-9A-Za-z_-]{20,}", "[REDACTED_API_KEY]");
+            safe = safe.replaceAll("(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b", "[REDACTED_EMAIL]");
+            safe = safe.replaceAll("(?<!\\d)(?:\\+?\\d[ ().-]*){8,14}\\d(?!\\d)", "[REDACTED_PHONE]");
+            return safe.replace('\r', ' ').replace('\n', ' ');
         }
 
         /**
@@ -333,7 +356,6 @@ public class CampusEvent {
                     sb.append(c);
                 }
                 String reply = sb.toString();
-                logReply(prompt, reply);   // required logging
                 return reply;
             } catch (AIServiceException e) {
                 throw e;   // pass through - the caller displays the fallback message
@@ -1722,7 +1744,7 @@ public static class CampusEventService {
     // ---------------- participation ----------------
 
     public String join(int bookingId, String email, String name, String course, String year, String contact, String teamAction, String teamCodeIn)
-            throws NotFoundException, EventFullException, InvalidInputException, NotParticipatingException, InvalidTeamCodeException, TeamFullException {
+            throws NotFoundException, EventFullException, InvalidInputException, InvalidTeamCodeException, TeamFullException {
         Booking b = store.findBooking(bookingId);
         if (!b.getStatus().equals(Booking.APPROVED)) throw new InvalidInputException("Event is not open for joining yet.");
         if (isEventExpired(b.getDate(), b.getSlot())) {
@@ -1736,7 +1758,7 @@ public static class CampusEventService {
         if (going >= limit) throw new EventFullException(b.getEventName(), limit);  // "Sorry, we are full!"
         if (year == null || year.trim().isEmpty()) throw new InvalidInputException("Please enter your year of study.");
         if (contact == null || !contact.trim().matches("[0-9+() -.]{7,}")) throw new InvalidInputException("Please enter a valid contact number (e.g. 012-345 6789).");
-        if (store.isParticipating(email, bookingId)) throw new NotParticipatingException(email, "already joined");
+        if (store.isParticipating(email, bookingId)) throw new InvalidInputException("You have already registered for this event.");
 
         // team registration: for team events the participant creates a new team
         // (receiving a short code) or joins a friend's team by code
@@ -2173,7 +2195,8 @@ public static class CampusEventService {
      *  AIHelper uses HttpURLConnection, reads the key from config.txt, throws
      *  AIServiceException when unavailable, and logs replies to ai_log.txt.
      *  When AIServiceException is caught, the rule-based fallback keeps the
-     *  rest of the program working. */
+     *  rest of the program working. Only user-facing questions and answers
+     *  are logged by the response branches below. */
     public String chatbot(String question, String history, String email) throws InvalidInputException, NotFoundException {
         if (question == null || question.trim().isEmpty()) throw new InvalidInputException("Question cannot be empty.");
         findUser(email);
@@ -2192,12 +2215,15 @@ public static class CampusEventService {
             ai.setSystemPrompt(systemPrompt());
             String answer = ai.ask(fullPrompt.toString());
             if (answer != null && !answer.isBlank()) {
+                AIHelper.logReply(question.trim(), answer, "Gemini");
                 return "{\"source\":\"gemini\",\"answer\":" + Json.str(answer) + "}";
             }
             throw new AIServiceException("AI service returned an empty reply.");
         } catch (AIServiceException e) {
             // required fallback: catch it, show a clear message, keep working
-            return "{\"source\":\"fallback\",\"answer\":" + Json.str(ruleFallback(question)) + "}";
+            String answer = ruleFallback(question);
+            AIHelper.logReply(question.trim(), answer, "rule-based fallback");
+            return "{\"source\":\"fallback\",\"answer\":" + Json.str(answer) + "}";
         }
     }
 
@@ -2230,6 +2256,13 @@ public static class CampusEventService {
             else if (q.contains("study") || q.contains("revision") || q.contains("discussion"))
                 activity = "Study Group";
         }
+        if (activity.isEmpty()) {
+            if (hc > 0) {
+                return "Please tell me the activity type so I can check venue suitability; I won't recommend a venue based on capacity alone.";
+            }
+            return "I can help you find venues! Try asking like: 'where can I hold a 100-person workshop on 2026-12-10?' "
+                 + "You can also browse venues in the Venues tab.";
+        }
         // budget (e.g. "budget RM50")
         double budget = -1;
         java.util.regex.Matcher bm = java.util.regex.Pattern.compile("rm\\s*(\\d+)").matcher(q);
@@ -2246,7 +2279,7 @@ public static class CampusEventService {
             Venue[] matches = new Venue[DataStore.MAX];
             for (int i = 0; i < store.getVenueCount(); i++) {
                 Venue v = store.getVenues()[i];
-                if (activity.isEmpty() || venueMatchesRequest(v, activity, q)) {
+                if (venueMatchesRequest(v, activity, q)) {
                     if (budget >= 0 && v.isRentRequired() && v.getRentFee() > budget) continue;
                     matches[n++] = v;
                 }
@@ -2313,19 +2346,27 @@ public static class CampusEventService {
     boolean venueMatchesRequest(Venue v, String activity, String qLower) {
         String fac = (v.getFacilities() + " " + v.getName()).toLowerCase();
         // specific activity-to-facility checks; driven by venue records, not hardcoded venue names
-        if (qLower.contains("swim")) return fac.contains("pool") || fac.contains("swim") || fac.contains("aquat");
-        if (qLower.contains("basketball")) return fac.contains("basketball");
-        if (qLower.contains("badminton")) return fac.contains("badminton");
-        if (qLower.contains("futsal") || qLower.contains("football")) return fac.contains("futsal") || fac.contains("football") || fac.contains("field") || fac.contains("pitch");
-        if (qLower.contains("volleyball")) return fac.contains("volley");
-        if (qLower.contains("tennis")) return fac.contains("tennis");
-        if (qLower.contains("esports") || qLower.contains("dota") || qLower.contains("hok") || qLower.contains("gaming")) return fac.contains("computer") || fac.contains("internet") || fac.contains("wifi") || fac.contains("wi-fi") || fac.contains("power");
-        if (qLower.contains("coding")) return fac.contains("computer") || fac.contains("projector") || fac.contains("wifi") || fac.contains("wi-fi") || fac.contains("internet");
-        if (qLower.contains("concert") || qLower.contains("sing") || qLower.contains("performance")) return fac.contains("stage") || fac.contains("sound") || fac.contains("audio") || activity.equals("Concert / Performance");
-        if (qLower.contains("exam")) return fac.contains("desk") || activity.equals("Exam");
+        if (qLower.contains("swim")) return v.supportsActivity("Swimming") || fac.contains("pool") || fac.contains("swim") || fac.contains("aquat");
+        if (qLower.contains("basketball")) return v.supportsActivity("Basketball") || fac.contains("basketball");
+        if (qLower.contains("badminton")) return v.supportsActivity("Badminton") || fac.contains("badminton");
+        if (qLower.contains("futsal")) return v.supportsActivity("Futsal") || fac.contains("futsal");
+        if (qLower.contains("football")) return v.supportsActivity("Football") || fac.contains("football") || fac.contains("field") || fac.contains("pitch");
+        if (qLower.contains("volleyball")) return v.supportsActivity("Volleyball") || fac.contains("volley");
+        if (qLower.contains("tennis")) return v.supportsActivity("Tennis") || fac.contains("tennis");
+        if (qLower.contains("esports") || qLower.contains("dota") || qLower.contains("hok") || qLower.contains("gaming"))
+            return v.supportsActivity("Esports") || v.supportsActivity("Gaming")
+                || fac.contains("computer") || fac.contains("internet") || fac.contains("wifi") || fac.contains("wi-fi") || fac.contains("power");
+        if (qLower.contains("coding"))
+            return v.supportsActivity("Coding") || fac.contains("computer") || fac.contains("projector")
+                || fac.contains("wifi") || fac.contains("wi-fi") || fac.contains("internet");
+        if (qLower.contains("concert") || qLower.contains("sing") || qLower.contains("performance"))
+            return v.supportsActivity("Concert / Performance") || fac.contains("stage") || fac.contains("sound") || fac.contains("audio");
+        if (qLower.contains("exam")) return v.supportsActivity("Exam") || fac.contains("desk");
         // no specific sport named: fall back to the declared activity types
         if (!activity.isEmpty() && v.supportsActivity(activity)) return true;
-        if (qLower.contains("workshop")) return activity.equals("Workshop") || fac.contains("projector") || fac.contains("computer");
+        if (qLower.contains("workshop"))
+            return v.supportsActivity("Workshop") || fac.contains("projector") || fac.contains("computer")
+                || fac.contains("whiteboard") || fac.contains("workbench");
         return false;
     }
 
