@@ -17,6 +17,7 @@ Then open http://localhost:8080
 ## Project layout
 - `CampusEvent.java` — ALL Java code in ONE file (backend, business logic, AI chatbot, payments, teams)
 - `web/` — frontend (index.html, app.js, styles.css, manifest.json, icon)
+- Event posters support PNG, JPG/JPEG, GIF, WebP, BMP, and AVIF up to 5 MiB per file. Expiry checks use Asia/Kuala_Lumpur time, and completed events remain in history.
 - `data/campusevent.txt` — database file (auto-created, loaded on every start)
 - AI chatbot key setup (required for the AI assistant):
   1. Get a free key at https://aistudio.google.com/apikey

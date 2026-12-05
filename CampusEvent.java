@@ -39,8 +39,9 @@ public class CampusEvent {
 
     // #### MAIN ENTRY POINT ####
     public static void main(String[] args) throws Exception {
-        files = new FileManager("data/campusevent.txt");
-        java.io.File dataFile = new java.io.File("data/campusevent.txt");
+        String dataPath = args.length > 1 ? args[1] : "data/campusevent.txt";
+        files = new FileManager(dataPath);
+        java.io.File dataFile = new java.io.File(dataPath);
         if (dataFile.exists()) {
             files.load(store);
         } else {
@@ -119,7 +120,7 @@ public class CampusEvent {
                         int plimit = Integer.parseInt(sc.nextLine().trim());
                         System.out.print("Reason: ");
                         String rsn = sc.nextLine();
-                        String result = service.createBooking(vid, fmtToday(), CampusEventService.TIME_SLOTS[1], ename,
+                        String result = service.createBooking(vid, fmtTomorrow(), CampusEventService.TIME_SLOTS[1], ename,
                                 CampusEventService.ACTIVITY_TYPES[0], plimit, plimit, oname, cnum, oemail, rsn,
                                 false, 0, false, 0, "");
                         System.out.println("Request submitted: " + result);
@@ -142,14 +143,14 @@ public class CampusEvent {
                         System.out.print("Ask the AI (e.g. venue for 100 students workshop): ");
                         String q = sc.nextLine();
                         try {
-                            AIHelper ai = new AIHelper();
-                            ai.setSystemPrompt("You are the CampusEvent assistant for Universiti Malaya venue booking. Recommend venues from the database, be short and friendly.");
-                            System.out.println("AI: " + ai.ask(q));
-                        } catch (AIServiceException e) {
-                            // required fallback: clear message, program keeps running
-                            System.out.println("[AI unavailable] " + e.getMessage());
-                            System.out.println("Fallback: use 'List all venues' or 'Search by capacity' instead.");
-                        }
+    AIHelper ai = new AIHelper();
+    ai.setSystemPrompt(service.systemPrompt());
+    System.out.println("AI: " + ai.ask(q));
+} catch (AIServiceException e) {
+    // required fallback: clear message, program keeps running
+    System.out.println("[AI unavailable] " + e.getMessage());
+    System.out.println("Fallback: use 'List all venues' or 'Search by capacity' instead.");
+}  
                         break;
                     case "6":
                         try {
@@ -182,8 +183,11 @@ public class CampusEvent {
     }
 
     private static String fmtToday() {
-        java.time.LocalDate d = java.time.LocalDate.now().plusDays(1);
-        return d.toString();
+        return java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kuala_Lumpur")).toString();
+    }
+
+    private static String fmtTomorrow() {
+        return java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kuala_Lumpur")).plusDays(1).toString();
     }
 
     // The old Server.java main() is inlined by the merge script below.
@@ -295,13 +299,28 @@ public class CampusEvent {
 
                 // parse candidates[0].content.parts[0].text with String methods only
                 String json = response.toString();
+                System.out.println("[AI debug] " + json);
                 int textIdx = json.indexOf("\"text\":");
                 if (textIdx < 0) throw new AIServiceException("AI service returned an empty reply.");
                 int start = json.indexOf('"', textIdx + 7);
                 StringBuilder sb = new StringBuilder();
                 for (int i = start + 1; i < json.length(); i++) {
                     char c = json.charAt(i);
-                    if (c == '\\') { i++; sb.append(json.charAt(i)); continue; }
+                    if (c == '\\') {
+                    i++;
+                 char escaped = json.charAt(i);
+
+                if (escaped == 'n') {
+             sb.append('\n');
+             } else if (escaped == 't') {
+        sb.append('\t');
+             } else if (escaped == 'r') {
+        sb.append('\r');
+             } else {
+        sb.append(escaped);
+             }
+    continue;
+}
                     if (c == '"') break;
                     sb.append(c);
                 }
@@ -1590,6 +1609,9 @@ public static class CampusEventService {
         if (eventName == null || eventName.trim().isEmpty()) throw new InvalidInputException("Please enter an event name.");
         if (!isValidSlot(slot)) throw new InvalidInputException("Unknown time slot: " + slot);
         if (date == null || !date.matches("\\d{4}-\\d{2}-\\d{2}")) throw new InvalidInputException("Date must be YYYY-MM-DD.");
+        if (isEventExpired(date, slot)) {
+            throw new InvalidInputException("Cannot book a date or time slot that has already passed (Malaysia time).");
+        }
         if (organizer == null || organizer.trim().isEmpty()) throw new InvalidInputException("Please write who is booking this place.");
         if (contact == null || !contact.trim().matches("[0-9+\\-()\\s]{7,}")) {
             throw new InvalidInputException("Please enter a valid contact number (e.g. 012-345 6789).");
@@ -1634,11 +1656,33 @@ public static class CampusEventService {
         return false;
     }
 
+    private boolean isEventExpired(String date, String slot) throws InvalidInputException {
+        if (date == null || slot == null) {
+            throw new InvalidInputException("Date or time slot is invalid.");
+        }
+        try {
+            java.time.LocalDate eventDate = java.time.LocalDate.parse(date);
+            int separator = slot.indexOf('-');
+            java.time.LocalTime endTime = java.time.LocalTime.parse(slot.substring(separator + 1));
+            java.time.ZonedDateTime now = java.time.ZonedDateTime.now(
+                    java.time.ZoneId.of("Asia/Kuala_Lumpur"));
+            return eventDate.isBefore(now.toLocalDate())
+                    || (eventDate.equals(now.toLocalDate())
+                        && !now.toLocalTime().isBefore(endTime));
+        } catch (java.time.DateTimeException | IndexOutOfBoundsException e) {
+            throw new InvalidInputException("Date or time slot is invalid.");
+        }
+    }
+
     /** Admin decision on a booking. Approving broadcasts the event to all students.
      *  Rent rule: a booking at a rent-charging venue cannot be approved until
      *  the renter's payment is confirmed (submitted receipts are accepted on approve). */
-    public String decideBooking(int id, boolean approve) throws NotFoundException, RentUnpaidException {
+    public String decideBooking(int id, boolean approve)
+            throws NotFoundException, RentUnpaidException, InvalidInputException {
         Booking b = store.findBooking(id);
+        if (approve && isEventExpired(b.getDate(), b.getSlot())) {
+            throw new InvalidInputException("Cannot approve a booking whose event time has passed (Malaysia time).");
+        }
         if (approve && b.isRentRequired()) {
             String st = b.getRentStatus();
             if ("submitted".equals(st)) {
@@ -1673,6 +1717,9 @@ public static class CampusEventService {
             throws NotFoundException, EventFullException, InvalidInputException, NotParticipatingException, InvalidTeamCodeException, TeamFullException {
         Booking b = store.findBooking(bookingId);
         if (!b.getStatus().equals(Booking.APPROVED)) throw new InvalidInputException("Event is not open for joining yet.");
+        if (isEventExpired(b.getDate(), b.getSlot())) {
+            throw new InvalidInputException("Registration is closed because this event has already passed (Malaysia time).");
+        }
         if (email == null || email.trim().isEmpty()) throw new InvalidInputException("Email cannot be empty.");
         if (name == null || name.trim().isEmpty()) throw new InvalidInputException("Please enter your name.");
         if (course == null || course.trim().isEmpty()) throw new InvalidInputException("Please enter your course/faculty.");
@@ -2089,7 +2136,9 @@ public static class CampusEventService {
              + "Answer ONLY from the venue data provided below - never invent venues, capacities or facilities. "
              + "If the answer is not in the data, say so honestly and suggest what the student can do instead. "
              + "Keep answers short (max ~150 words), friendly, and use a bullet list when recommending venues. "
-             + "Recommend the smallest venue that fits the requested headcount. "
+             + "Never recommend a venue whose capacity is below the requested number of participants. "
+             + "Recommend the smallest suitable venue that can accommodate all participants. "
+             + "Use plain text without Markdown formatting. "
              + "Tell students to book via the Venues tab (click a venue, pick a free time slot). "
              + "Reply in the language the student uses (English or Bahasa Melayu).\n\n"
              + venueContext();
@@ -2437,7 +2486,11 @@ public static class CampusEventService {
  */
 public static class Server {
 
-    static DataStore store = new DataStore();
+    private static final int MAX_POSTER_FILE_BYTES = 5 * 1024 * 1024;
+    private static final int MAX_POSTER_BASE64_LENGTH = ((MAX_POSTER_FILE_BYTES + 2) / 3) * 4;
+    private static final int MAX_POSTER_REQUEST_BYTES = MAX_POSTER_BASE64_LENGTH * 3 + 1024;
+
+    static DataStore store = CampusEvent.store;
     static FileManager files;
     static CampusEventService service;
     public static void main(String[] args) throws Exception {
@@ -2450,14 +2503,8 @@ public static class Server {
         }
         String dataPath = args.length > 1 ? args[1] : "data/campusevent.txt";
 
-        files = new FileManager(dataPath);
-        java.io.File dataFile = new java.io.File(dataPath);
-        if (dataFile.exists()) {
-            files.load(store);              // reload saved state (FOP file I/O rule)
-        } else {
-            files.createSeedIfMissing(store); // first run: seed and save to the txt file
-        }
-        service = new CampusEventService(store, files);
+        files = CampusEvent.files;
+        service = CampusEvent.service;
         System.out.println("[Backend] Loaded " + store.getVenueCount() + " venues, "
                 + store.getBookingCount() + " bookings from " + dataPath);
 
@@ -2685,17 +2732,42 @@ public static class Server {
         // ---- event poster upload: organizer attaches a picture to a booking ----
         server.createContext("/api/upload-poster", ex -> {
             try {
-                String body = bodyOf(ex);
+                String body = bodyOf(ex, MAX_POSTER_REQUEST_BYTES);
                 // body format: bookingId=1&data=data:image/png;base64,....
                 int bookingId = (int) num(field(body, "bookingId"));
                 String data = field(body, "data");
-                if (!data.startsWith("data:image/")) throw new InvalidInputException("Please upload an image file.");
-                String base64 = data.substring(data.indexOf(",") + 1);
-                // size limit ~2 MB
-                if (base64.length() > 2_800_000) throw new InvalidInputException("Image too large (max ~2 MB).");
-                byte[] bytes = java.util.Base64.getDecoder().decode(base64);
-                String ext = data.startsWith("data:image/png") ? "png"
-                           : data.startsWith("data:image/gif") ? "gif" : "jpg";
+                int comma = data.indexOf(',');
+                if (comma < 0) throw new InvalidInputException("Please upload a supported image file.");
+                String header = data.substring(0, comma).toLowerCase(java.util.Locale.ROOT);
+                String mime = header.startsWith("data:") && header.endsWith(";base64")
+                        ? header.substring(5, header.length() - 7) : "";
+                if ("image/jpg".equals(mime)) mime = "image/jpeg";
+                if ("image/x-ms-bmp".equals(mime)) mime = "image/bmp";
+                String ext;
+                if ("image/png".equals(mime)) ext = "png";
+                else if ("image/jpeg".equals(mime)) ext = "jpg";
+                else if ("image/gif".equals(mime)) ext = "gif";
+                else if ("image/webp".equals(mime)) ext = "webp";
+                else if ("image/bmp".equals(mime)) ext = "bmp";
+                else if ("image/avif".equals(mime)) ext = "avif";
+                else throw new InvalidInputException("Poster must be PNG, JPG, JPEG, GIF, WebP, BMP, or AVIF.");
+                String base64 = data.substring(comma + 1);
+                if (base64.length() > MAX_POSTER_BASE64_LENGTH) {
+                    throw new InvalidInputException("Poster exceeds the 5 MB limit.");
+                }
+                byte[] bytes;
+                try {
+                    bytes = java.util.Base64.getDecoder().decode(base64);
+                } catch (IllegalArgumentException e) {
+                    throw new InvalidInputException("Poster data is invalid.");
+                }
+                if (bytes.length == 0) throw new InvalidInputException("Poster file is empty.");
+                if (bytes.length > MAX_POSTER_FILE_BYTES) {
+                    throw new InvalidInputException("Poster exceeds the 5 MB limit.");
+                }
+                if (!isValidPosterImage(mime, bytes)) {
+                    throw new InvalidInputException("Poster is corrupted or does not match its file type.");
+                }
                 java.io.File dir = new File("web/uploads");
                 if (!dir.exists()) dir.mkdirs();
                 String filename = "poster-" + bookingId + "-" + System.currentTimeMillis() + "." + ext;
@@ -2732,6 +2804,82 @@ public static class Server {
         return new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
     }
 
+    static String bodyOf(HttpExchange ex, int maxBytes) throws IOException, InvalidInputException {
+        byte[] body = ex.getRequestBody().readNBytes(maxBytes + 1);
+        if (body.length > maxBytes) {
+            throw new InvalidInputException("Poster upload request exceeds the supported 5 MB file limit.");
+        }
+        return new String(body, StandardCharsets.UTF_8);
+    }
+
+    private static boolean isValidPosterImage(String mime, byte[] bytes) {
+        if ("image/webp".equals(mime)) {
+            return bytes.length >= 16 && hasAscii(bytes, 0, "RIFF")
+                    && hasAscii(bytes, 8, "WEBP")
+                    && readLittleEndianInt(bytes, 4) + 8 == bytes.length;
+        }
+        if ("image/avif".equals(mime)) {
+            if (bytes.length < 16 || !hasAscii(bytes, 4, "ftyp")) return false;
+            long boxSize = readBigEndianInt(bytes, 0);
+            if (boxSize < 16 || boxSize > bytes.length) return false;
+            if (hasAscii(bytes, 8, "avif") || hasAscii(bytes, 8, "avis")) return true;
+            for (int i = 16; i + 4 <= boxSize; i += 4) {
+                if (hasAscii(bytes, i, "avif") || hasAscii(bytes, i, "avis")) return true;
+            }
+            return false;
+        }
+        boolean signatureMatches;
+        if ("image/png".equals(mime)) {
+            signatureMatches = bytes.length >= 8
+                    && (bytes[0] & 0xff) == 0x89
+                    && hasAscii(bytes, 1, "PNG")
+                    && (bytes[4] & 0xff) == 0x0d
+                    && (bytes[5] & 0xff) == 0x0a
+                    && (bytes[6] & 0xff) == 0x1a
+                    && (bytes[7] & 0xff) == 0x0a;
+        } else if ("image/jpeg".equals(mime)) {
+            signatureMatches = bytes.length >= 3
+                    && (bytes[0] & 0xff) == 0xff
+                    && (bytes[1] & 0xff) == 0xd8
+                    && (bytes[2] & 0xff) == 0xff;
+        } else if ("image/gif".equals(mime)) {
+            signatureMatches = bytes.length >= 6
+                    && (hasAscii(bytes, 0, "GIF87a") || hasAscii(bytes, 0, "GIF89a"));
+        } else if ("image/bmp".equals(mime)) {
+            signatureMatches = bytes.length >= 2 && hasAscii(bytes, 0, "BM");
+        } else {
+            return false;
+        }
+        if (!signatureMatches) return false;
+        try {
+            return javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes)) != null;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static boolean hasAscii(byte[] bytes, int offset, String value) {
+        if (offset < 0 || offset + value.length() > bytes.length) return false;
+        for (int i = 0; i < value.length(); i++) {
+            if (bytes[offset + i] != (byte) value.charAt(i)) return false;
+        }
+        return true;
+    }
+
+    private static long readLittleEndianInt(byte[] bytes, int offset) {
+        return (bytes[offset] & 0xffL)
+                | ((bytes[offset + 1] & 0xffL) << 8)
+                | ((bytes[offset + 2] & 0xffL) << 16)
+                | ((bytes[offset + 3] & 0xffL) << 24);
+    }
+
+    private static long readBigEndianInt(byte[] bytes, int offset) {
+        return ((bytes[offset] & 0xffL) << 24)
+                | ((bytes[offset + 1] & 0xffL) << 16)
+                | ((bytes[offset + 2] & 0xffL) << 8)
+                | (bytes[offset + 3] & 0xffL);
+    }
+
     // ---------- helpers ----------
 
     interface ApiCall { String run(HttpExchange ex) throws Exception; }
@@ -2760,6 +2908,7 @@ public static class Server {
     static void sendJson(HttpExchange ex, String json, int code) throws IOException {
         byte[] out = json.getBytes(StandardCharsets.UTF_8);
         ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        ex.getResponseHeaders().set("Cache-Control", "no-store");
         ex.sendResponseHeaders(code, out.length);
         try (OutputStream os = ex.getResponseBody()) { os.write(out); }
     }
@@ -2826,6 +2975,9 @@ public static class Server {
                         : name.endsWith(".png")  ? "image/png"
                         : name.endsWith(".jpg") || name.endsWith(".jpeg") ? "image/jpeg"
                         : name.endsWith(".gif")  ? "image/gif"
+                        : name.endsWith(".webp") ? "image/webp"
+                        : name.endsWith(".bmp")  ? "image/bmp"
+                        : name.endsWith(".avif") ? "image/avif"
                         : "application/octet-stream";
             byte[] out = Files.readAllBytes(f.toPath());
             ex.getResponseHeaders().set("Content-Type", type);

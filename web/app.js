@@ -1,4 +1,14 @@
 const TIME_SLOTS = ["08:00-10:00","10:00-12:00","13:00-15:00","15:00-17:00","18:00-21:00"];
+const MAX_POSTER_BYTES = 5 * 1024 * 1024;
+const POSTER_MIME_BY_EXTENSION = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  bmp: "image/bmp",
+  avif: "image/avif"
+};
 
 const ACTIVITY_TYPES = ["Lecture / Seminar","Workshop","Club Meeting","Sports","Concert / Performance","Ceremony","Study Group"];
 
@@ -46,7 +56,18 @@ function save() { /* writes go through the Java API; nothing stored in the brows
 function $(id){ return document.getElementById(id); }
 function venueById(id){ return venues.find(v => v.id === id); }
 function fmtDate(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
-function todayStr(){ return fmtDate(new Date()); }
+function malaysiaNowParts(){
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date());
+  const value = type => parts.find(part => part.type === type).value;
+  return {
+    date: `${value("year")}-${value("month")}-${value("day")}`,
+    time: `${value("hour")}:${value("minute")}`
+  };
+}
+function todayStr(){ return malaysiaNowParts().date; }
 function prettyDate(s){
   const [y,m,d] = s.split('-').map(Number);
   return new Date(y, m-1, d).toLocaleDateString(undefined, { weekday:'short', year:'numeric', month:'short', day:'numeric' });
@@ -62,6 +83,56 @@ function notify(text) {
   renderBell();
 }
 function nextId(arr){ return arr.length ? Math.max(...arr.map(x=>x.id)) + 1 : 1; }
+function posterHtml(b){
+  if (!b.poster) return "";
+  return `<img class="event-poster" src="/${b.poster.replace(/^\/+/, "")}" alt="${b.eventName} poster">`;
+}
+function posterMimeType(file){
+  const extension = file.name.split(".").pop().toLowerCase();
+  const expectedType = POSTER_MIME_BY_EXTENSION[extension];
+  if (!expectedType) {
+    throw new Error("Choose a PNG, JPG, JPEG, GIF, WebP, BMP, or AVIF poster.");
+  }
+  const suppliedType = (file.type || "").toLowerCase()
+    .replace("image/jpg", "image/jpeg")
+    .replace("image/pjpeg", "image/jpeg")
+    .replace("image/x-ms-bmp", "image/bmp");
+  if (suppliedType && suppliedType !== "application/octet-stream" && suppliedType !== expectedType) {
+    throw new Error("The selected poster's file type does not match its extension.");
+  }
+  return expectedType;
+}
+async function validatePosterFile(file){
+  if (file.size > MAX_POSTER_BYTES) {
+    throw new Error("Poster exceeds the 5 MB limit. Choose a smaller image.");
+  }
+  if (!file.size) throw new Error("The selected poster file is empty.");
+  const mimeType = posterMimeType(file);
+  let bitmap;
+  try {
+    if (typeof createImageBitmap === "function") {
+      bitmap = await createImageBitmap(file);
+      if (!bitmap.width || !bitmap.height) throw new Error("Invalid image dimensions.");
+    } else {
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        await new Promise((resolve, reject) => {
+          const image = new Image();
+          image.onload = resolve;
+          image.onerror = reject;
+          image.src = objectUrl;
+        });
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+  } catch (e) {
+    throw new Error("The selected poster is corrupted or unsupported by this browser.");
+  } finally {
+    if (bitmap) bitmap.close();
+  }
+  return mimeType;
+}
 
 /* ---------- poster preview in booking form ---------- */
 document.addEventListener("change", e => {
@@ -195,6 +266,9 @@ function renderVenueDayModal(venueId, date){
     if (b) {
       return `<div class="slot booked">${s}<small>${b.eventName} (${b.status})</small></div>`;
     }
+    if (eventHasPassed({ date, slot: s })) {
+      return `<div class="slot booked">${s}<small>Time has passed</small></div>`;
+    }
     if (venueSlots && !venueSlots.includes(s)) {
       return `<div class="slot" style="opacity:0.55; cursor:not-allowed">${s}<small>Not available for this venue</small></div>`;
     }
@@ -204,7 +278,7 @@ function renderVenueDayModal(venueId, date){
     <h2>${v.name}</h2>
     <p class="hint">👥 ${v.capacity} seats · 🛠 ${v.facilities || "-"} · Suitable: ${(v.activities && v.activities.length) ? v.activities.join(", ") : "-"}</p>
     <label style="margin-top:16px">Date</label>
-    <input type="date" value="${date}" onchange="renderVenueDayModal(${venueId}, this.value)">
+    <input type="date" value="${date}" min="${todayStr()}" onchange="renderVenueDayModal(${venueId}, this.value)">
     <h3 style="margin-top:16px">Time slots — click an available slot to book</h3>
     <div class="slot-grid">${slotHtml}</div>
   `);
@@ -212,6 +286,11 @@ function renderVenueDayModal(venueId, date){
 
 /* ---------- booking form ---------- */
 function openBookForm(venueId, date, slot){
+  if (eventHasPassed({ date, slot })) {
+    toast("This date or time slot has already passed (Malaysia time).");
+    renderVenueDayModal(venueId, date);
+    return;
+  }
   const v = venueById(venueId);
   const opts = ACTIVITY_TYPES.map(t => `<option value="${t}" ${v.activities.includes(t) ? "" : ""}>${t}</option>`).join("");
   const rentBlock = v.rentRequired ? `
@@ -252,8 +331,9 @@ function openBookForm(venueId, date, slot){
       <p class="hint">Participants create a team (getting a short code like TEAM-7F3K) or join a friend's team with the code. The participant limit still counts people, not teams.</p>
     </div>
     <label>Event picture (poster/flyer) — participants will see it</label>
-    <input id="bfPoster" type="file" accept="image/png,image/jpeg,image/gif">
+    <input id="bfPoster" type="file" accept=".png,.jpg,.jpeg,.gif,.webp,.bmp,.avif,image/png,image/jpeg,image/gif,image/webp,image/bmp,image/x-ms-bmp,image/avif">
     <img id="bfPosterPreview" style="display:none; max-width:100%; max-height:180px; border-radius:8px; margin-top:8px" alt="preview">
+    <p class="hint">Optional. PNG, JPG/JPEG, GIF, WebP, BMP, or AVIF; maximum file size 5 MB.</p>
     <p class="hint">Your request will be sent to the admin. The admin can reply to you in the chat.</p>
     <button class="btn" onclick="submitBooking(${venueId},'${date}','${slot}')">📨 Submit Request</button>
     <button class="btn secondary" onclick="renderVenueDayModal(${venueId},'${date}')">← Back</button>
@@ -282,6 +362,13 @@ async function submitBooking(venueId, date, slot){
   const teamEvent = $("bfTeamEvent").checked;
   const teamSize = teamEvent ? parseInt($("bfTeamSize").value, 10) : 0;
   if (teamEvent && (!teamSize || teamSize < 2)) { toast("Please set a team size (at least 2 per team)."); return; }
+  const fileInput = $("bfPoster");
+  const posterFile = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+  let posterMime = "";
+  if (posterFile) {
+    try { posterMime = await validatePosterFile(posterFile); }
+    catch (e) { toast(e.message); return; }
+  }
   try {
     const created = await api("/api/bookings/create", {
       venueId, date, slot, eventName: name, activity,
@@ -293,22 +380,29 @@ async function submitBooking(venueId, date, slot){
       teamEvent: teamEvent ? "true" : "false",
       teamSize: teamEvent ? teamSize : ""
     });
-    // upload the event picture if one was chosen
-    const fileInput = $("bfPoster");
-    if (fileInput.files && fileInput.files[0]) {
-      const dataUrl = await new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result);
-        r.onerror = reject;
-        r.readAsDataURL(fileInput.files[0]);
-      });
+    let posterUploadError = "";
+    if (posterFile) {
       try {
-        await api("/api/upload-poster", { bookingId: created.id, data: dataUrl });
-      } catch (upErr) { toast("Picture too big or failed: " + upErr.message); }
+        const dataUrl = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.onerror = () => reject(new Error("The selected poster could not be read."));
+          r.readAsDataURL(posterFile);
+        });
+        if (typeof dataUrl !== "string" || !dataUrl.includes(",")) {
+          throw new Error("The selected poster could not be encoded.");
+        }
+        const encodedData = `data:${posterMime};base64,${dataUrl.substring(dataUrl.indexOf(",") + 1)}`;
+        await api("/api/upload-poster", { bookingId: created.id, data: encodedData });
+      } catch (upErr) {
+        posterUploadError = upErr && upErr.message ? upErr.message : "Unknown upload error.";
+      }
     }
     await refreshState();
     notify(`📨 Request submitted: "${name}" on ${prettyDate(date)} ${slot}.`);
-    toast("Booking request submitted! Waiting for admin approval.");
+    toast(posterUploadError
+      ? `Booking request submitted, but poster upload failed: ${posterUploadError}`
+      : "Booking request submitted! Waiting for admin approval.");
     renderBell(); renderVenues();
     closeModal();
   } catch (e) {
@@ -539,11 +633,11 @@ async function saveProfile(){
 /* ---------- discover events / participate ---------- */
 // true if the event's date+slot has fully finished (end time passed)
 function eventHasPassed(b){
-  if (b.date > todayStr()) return false;
-  if (b.date < todayStr()) return true;
-  // same day: compare the slot's END hour against now
-  const endHour = parseInt((b.slot || "00:00").split("-")[1], 10);
-  return new Date().getHours() >= endHour;
+  const now = malaysiaNowParts();
+  if (b.date > now.date) return false;
+  if (b.date < now.date) return true;
+  const endTime = (b.slot || "00:00-00:00").split("-")[1] || "00:00";
+  return now.time >= endTime;
 }
 function confirmedEvents(){
   return bookings.filter(b => (b.status||"").toLowerCase() === "approved" && !eventHasPassed(b))
@@ -589,7 +683,7 @@ function renderDiscover(){
     const full = going >= limit;
     const joined = isJoined(b.id);
     const pct = Math.min(100, Math.round(going / limit * 100));
-    const posterImg = b.poster ? `<img src="/${b.poster}" alt="${b.eventName} poster" style="width:100%; max-height:200px; object-fit:cover; border-radius:8px; margin-top:8px">` : "";
+    const posterImg = posterHtml(b);
     const teamBlock = b.teamEvent ? renderTeamRoster(b) : "";
     return `<div class="rec-card event-card">
       <span class="badge approved">${b.activity}</span>
@@ -652,6 +746,7 @@ function renderDiscover(){
           👥 <b>Your team code: ${me.teamCode}</b> — share it with friends who haven't joined yet.
         </div>` : "";
       return `<div class="rec-card">
+        ${posterHtml(b)}
         <h3>${b.eventName}${b.paymentRequired && !isPast ? ' <span class="badge" style="background:var(--warning-light); color:var(--warning)">💰 RM ' + (b.fee||0).toFixed(2) + '</span>' : ""}${b.teamEvent && !isPast ? ' <span class="badge" style="background:var(--primary-light); color:var(--primary-dark)">👥 Teams of ' + b.teamSize + '</span>' : ""}${pastTag}</h3>
         <p class="hint" style="margin-top:0">📅 ${prettyDate(b.date)} · ⏰ ${b.slot} · 📍 ${v ? v.name : "?"} · by ${b.organizer}</p>
         ${b.contact ? `<p class="hint" style="margin-top:0">📞 Organizer contact: <b>${b.contact}</b></p>` : ""}
@@ -1038,10 +1133,11 @@ function orgCardHtml(b, isPast){
     paymentLine = `<p class="hint" style="color:var(--warning); margin-top:6px">RM ${(b.fee||0).toFixed(2)} | ${paidCount} paid${submittedCount ? " | " + submittedCount + " waiting" : ""}</p>
       <button class="btn sm secondary" style="margin-top:6px" onclick="openPaymentTracker(${b.id})">Track payments</button>`;
   }
-  const participantBtn = isPast ? "" : `
-    <button class="btn sm secondary" style="margin-top:8px" onclick="toggleParticipantsTable(${b.id})">📋 View participant list (${going})</button>
+  const participantBtn = `
+    <button class="btn sm secondary" style="margin-top:8px" onclick="toggleParticipantsTable(${b.id})">📋 ${isPast ? "View participant history" : "View participant list"} (${going})</button>
     <div id="participantsTable-${b.id}" style="display:none; margin-top:10px">${buildOrganizerParticipantsTable(b)}</div>`;
   return `<div class="rec-card">
+    ${posterHtml(b)}
     <h3>${b.eventName}${b.paymentRequired ? ' <span class="badge" style="background:var(--warning-light); color:var(--warning)">RM ' + (b.fee||0).toFixed(2) + '</span>' : ""}${pastTag}</h3>
     <p class="hint" style="margin-top:0">${prettyDate(b.date)} | ${b.slot} | ${v ? v.name : "?"}</p>
     <p class="hint">${going} of ${limit} places taken | <span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></p>
@@ -1373,7 +1469,7 @@ function openPaymentTracker(bookingId){
       ${(p.paymentStatus || "") === "rejected" ? `<br><small style="color:var(--danger)">⏰ ${paymentDeadlineText(p)} to re-submit</small>` : ""}
       ${p.receipt ? `<br><img src="/${p.receipt}" alt="receipt" onclick="openReceiptFull('${p.receipt}')" style="max-width:90px; max-height:90px; object-fit:cover; border-radius:6px; border:1px solid var(--gray-200); margin-top:4px; cursor:zoom-in">` : ""}</td>
     <td>${p.course || "-"}</td>
-    <td>${teamCodeCol}</td>
+    ${b.teamEvent ? `<td>${teamCodeCol}</td>` : ""}
     <td>${badge(p.paymentStatus || "pending")}</td>
     <td>${(p.paymentStatus || "") === "submitted" ? `
       <button class="btn sm success" onclick="confirmPayment(${b.id}, '${p.email}', true)">✓ Confirm</button>
@@ -1399,7 +1495,7 @@ function openPaymentTracker(bookingId){
   openModal(`
     <h2>💰 Payment tracking — "${b.eventName}"</h2>
     <p class="hint" style="margin-top:0">Fee: RM ${(b.fee || 0).toFixed(2)} per participant · Collected so far: <b>RM ${total.toFixed(2)}</b> (${parts.filter(p => (p.paymentStatus||"") === "paid").length}/${parts.length} paid)${b.teamEvent ? ` · Teams of ${b.teamSize}` : ""}</p>
-    ${parts.length ? `<table><tr><th>Participant</th><th>Course</th>${teamHeader}<th>Payment</th><th></th></tr>${rows}</table>`
+    ${parts.length ? `<table class="payment-tracker-table"><tr><th>Participant</th><th>Course</th>${teamHeader}<th>Payment</th><th></th></tr>${rows}</table>`
       : '<div class="empty">No participants have joined yet.</div>'}
     <p class="hint">Verify the participant's receipt image and reference number, then click ✓ Confirm. Click a receipt thumbnail to view it full size.</p>
     <button class="btn secondary" onclick="closeModal()">Close</button>
@@ -1520,6 +1616,7 @@ async function renderAdmin(){
     // receipt yet); once the receipt is submitted the admin can approve —
     // approving also accepts the payment
     const rentUnpaid = b.rentRequired && (b.rentStatus || "") === "pending";
+    const expired = eventHasPassed(b);
     return `<tr>
       <td>${b.eventName}<br><small style="color:var(--gray-500)">${b.activity} · 👥 ${b.headcount}</small><br>
         <small style="color:var(--primary-dark)">👤 ${requester}</small><br>
@@ -1532,7 +1629,9 @@ async function renderAdmin(){
       <td><span class="badge ${(b.status||"").toLowerCase()}">${b.status}</span></td>
       <td>${rentCell(b)}</td>
       ${(b.status||"").toLowerCase() === "pending" ? `
-        <td>${rentUnpaid
+        <td>${expired
+          ? `<button class="btn sm" disabled style="opacity:0.55; cursor:not-allowed" title="This event time has passed">⌛ Expired</button>`
+          : rentUnpaid
           ? `<button class="btn sm" disabled style="opacity:0.55; cursor:not-allowed" title="Accept the fee payment first">🔒 ✓ Approve</button>`
           : `<button class="btn sm success" onclick="decide(${b.id},'approved')">✓ Approve</button>`}
         <button class="btn sm danger" onclick="decide(${b.id},'rejected')">✕ Reject</button></td>` : `<td></td>`}
