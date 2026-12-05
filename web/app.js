@@ -743,26 +743,23 @@ async function confirmJoin(bookingId){
       if (!teamCode) { toast("Please enter your friend's team code."); return; }
     }
   }
-  // payment (only for paid events): reference + receipt submitted as part of joining
-  let paymentDone = true;
-  if (b.paymentRequired) {
-    const payNote = $("joinPayNote") ? $("joinPayNote").value.trim() : "";
-    const payFile = $("joinPayReceipt") && $("joinPayReceipt").files && $("joinPayReceipt").files[0];
-    if (!payNote) { toast("Please enter your payment reference (receipt number)."); return; }
-    if (!payFile) { toast("Please upload your receipt image (screenshot of your payment)."); return; }
-    try {
+  try {
+    // join FIRST (creates the participation), then submit the payment details
+    const r = await api("/api/join", { bookingId, email: session.email, name, course, teamAction, teamCode });
+    if (b.paymentRequired) {
+      const payNote = $("joinPayNote") ? $("joinPayNote").value.trim() : "";
+      const payFile = $("joinPayReceipt") && $("joinPayReceipt").files && $("joinPayReceipt").files[0];
+      if (!payNote) { toast("Please enter your payment reference (receipt number)."); return; }
+      if (!payFile) { toast("Please upload your receipt image (screenshot of your payment)."); return; }
       const dataUrl = await new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result);
-        r.onerror = reject;
-        r.readAsDataURL(payFile);
+        const r2 = new FileReader();
+        r2.onload = () => resolve(r2.result);
+        r2.onerror = reject;
+        r2.readAsDataURL(payFile);
       });
       await api("/api/payment/receipt", { bookingId, email: session.email, data: dataUrl });
       await api("/api/payment/mark", { bookingId, email: session.email, action: "submitted", note: payNote });
-    } catch (e) { toast(e.message); return; }
-  }
-  try {
-    const r = await api("/api/join", { bookingId, email: session.email, name, course, teamAction, teamCode });
+    }
     await refreshState();
     const v = venueById(b.venueId);
     notifyUser(`🎟️ You're going to "${b.eventName}" — ${prettyDate(b.date)}, ${b.slot} at ${v ? v.name : "?"}. Saved to your calendar. Reminder on ${prettyDate(dayBefore(b.date))}.`);
