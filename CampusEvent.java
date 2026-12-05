@@ -2242,7 +2242,6 @@ public static class CampusEventService {
         }
         if (hc > 0 || !activity.isEmpty()) {
             // pass 1: venues matching the requested ACTIVITY
-            java.util.List<Venue> suitable = new java.util.ArrayList<>();   // temp list, copied to array below (FOP: plain arrays kept in DataStore)
             int n = 0;
             Venue[] matches = new Venue[DataStore.MAX];
             for (int i = 0; i < store.getVenueCount(); i++) {
