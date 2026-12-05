@@ -241,10 +241,18 @@ function renderVenues(){
         <span>📅 ${bookingsFor(v.id).filter(b=>(b.status||"").toLowerCase()==="approved").length} upcoming bookings</span>
       </div>
       <div class="venue-facilities">🛠 ${v.facilities || "-"}</div>
-      <div class="venue-facilities">⏰ Available: ${(v.availableSlots && v.availableSlots.length) ? (v.availableSlots.length === TIME_SLOTS.length ? "All slots" : v.availableSlots.join(", ")) : "All slots"}</div>
+      <div class="venue-facilities">${venueFeeChip(v)} · ⏰ ${configuredSlotsText(v)}</div>
       <div class="hint">Tap to view schedule &amp; book a time</div>
     </div>
   `).join("") : '<div class="empty">No venues match your filter.</div>';
+}
+/* C1: small rental fee indicator built from the venue's actual record */
+function venueFeeChip(v){
+  if (v.rentRequired) {
+    const fee = Number(v.rentFee);
+    return `<span class="fee-chip paid">💰 Rental: RM ${(!isNaN(fee) && fee > 0) ? fee.toFixed(2) : "?"}</span>`;
+  }
+  return `<span class="fee-chip free">Free</span>`;
 }
 function bookingsFor(venueId){ return bookings.filter(b => b.venueId === venueId && b.date >= todayStr()); }
 
@@ -277,6 +285,7 @@ function renderVenueDayModal(venueId, date){
   openModal(`
     <h2>${v.name}</h2>
     <p class="hint">👥 ${v.capacity} seats · 🛠 ${v.facilities || "-"} · Suitable: ${(v.activities && v.activities.length) ? v.activities.join(", ") : "-"}</p>
+    <p class="hint">${venueFeeChip(v)}${v.rentRequired && v.rentInfo ? ` — ${v.rentInfo}` : ""}${v.rentRequired ? " Rental is paid to the admin AFTER your booking is approved." : ""}</p>
     <label style="margin-top:16px">Date</label>
     <input type="date" value="${date}" min="${todayStr()}" onchange="renderVenueDayModal(${venueId}, this.value)">
     <h3 style="margin-top:16px">Time slots — click an available slot to book</h3>
@@ -1791,18 +1800,33 @@ function renderEditVenue(){
   renderEvActivityChecks();
   renderEvSlotChecks();
   $("editVenueTable").innerHTML = `
-    <table><tr><th>Venue</th><th>Capacity</th><th>Suitable activity types</th><th>Available slots</th><th>Rental fee</th><th></th></tr>
+    <table><tr><th>Venue</th><th>Capacity</th><th>Suitable activity types</th><th>Configured slots</th><th>Rental fee</th><th></th></tr>
     ${venues.map(v => `<tr>
       <td>${v.name}<br><small style="color:var(--gray-500)">${v.facilities || "-"}</small></td>
       <td>${v.capacity}</td>
       <td><small>${(v.activities && v.activities.filter(a => a && a.trim()).length) ? v.activities.filter(a => a && a.trim()).join(", ") : "-"}</small></td>
-      <td><small>${hasAllSlots(v) ? "All slot" : ((v.availableSlots && v.availableSlots.length) ? v.availableSlots.join(", ") : "-")}</small></td>
-      <td>${v.rentRequired ? `RM ${(v.rentFee || 0).toFixed(2)}` : '<small style="color:var(--gray-500)">-</small>'}</td>
+      <td><small>${configuredSlotsText(v)}</small></td>
+      <td><small>${rentalFeeText(v)}</small></td>
       <td><button class="btn sm secondary" onclick="startEditVenue(${v.id})">Edit</button></td>
     </tr>`).join("")}</table>`;
 }
-function hasAllSlots(v){
-  return !!(v.availableSlots && v.availableSlots.length === TIME_SLOTS.length && TIME_SLOTS.every(s => v.availableSlots.includes(s)));
+/* B2: describe the venue's slot CONFIGURATION (not date-specific availability) */
+function configuredSlotsText(v){
+  const slots = v.availableSlots || [];
+  if (slots.length === 0) return "All slots enabled";
+  if (slots.length === TIME_SLOTS.length && TIME_SLOTS.every(s => slots.includes(s))) return "All slots enabled";
+  if (slots.length === 1) return `1 slot: ${slots[0]}`;
+  return `${slots.length} slots: ${slots.join(", ")}`;
+}
+/* B3: describe the venue's rental fee from its actual record */
+function rentalFeeText(v){
+  if (v.rentRequired) {
+    const fee = Number(v.rentFee);
+    if (!isNaN(fee) && fee > 0) return `RM ${fee.toFixed(2)} per booking`;
+    return "Rental required (fee not set)";
+  }
+  // rentRequired false: venue is free whether the fee field is 0 or missing
+  return "Free";
 }
 function renderEvActivityChecks(){
   $("evActivityChecks").innerHTML = ACTIVITY_TYPES.map(t =>

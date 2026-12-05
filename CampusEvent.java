@@ -143,14 +143,15 @@ public class CampusEvent {
                         System.out.print("Ask the AI (e.g. venue for 100 students workshop): ");
                         String q = sc.nextLine();
                         try {
-    AIHelper ai = new AIHelper();
-    ai.setSystemPrompt(service.systemPrompt());
-    System.out.println("AI: " + ai.ask(q));
-} catch (AIServiceException e) {
-    // required fallback: clear message, program keeps running
-    System.out.println("[AI unavailable] " + e.getMessage());
-    System.out.println("Fallback: use 'List all venues' or 'Search by capacity' instead.");
-}  
+                            AIHelper ai = new AIHelper();
+                            ai.setSystemPrompt(service.systemPrompt());
+                            System.out.println("AI: " + ai.ask(q));
+                        } catch (AIServiceException e) {
+                            // required fallback: the same rule-based logic as the website chatbot
+                            System.out.println("[AI unavailable] " + e.getMessage());
+                            System.out.println("Rule-based suggestions instead:");
+                            System.out.println(service.ruleFallback(q));
+                        }
                         break;
                     case "6":
                         try {
@@ -2119,7 +2120,8 @@ public static class CampusEventService {
             Venue v = store.getVenues()[i];
             sb.append("- ").append(v.getName())
               .append(" | capacity: ").append(v.getCapacity())
-              .append(" | facilities: ").append(v.getFacilities())
+              .append(" | facilities: ").append(v.getFacilities().isEmpty() ? "(not listed)" : v.getFacilities())
+              .append(" | rental: ").append(v.isRentRequired() ? String.format("RM %.2f per booking", v.getRentFee()) : "Free")
               .append(" | suitable for: ");
             for (int j = 0; j < v.getActivityCount(); j++) {
                 sb.append(v.getActivities()[j]);
@@ -2140,11 +2142,26 @@ public static class CampusEventService {
     String systemPrompt() {
         return "You are the CampusEvent assistant for Universiti Malaya's venue booking system. "
              + "You help students find suitable venues and understand how to book them. "
-             + "Answer ONLY from the venue data provided below - never invent venues, capacities or facilities. "
+             + "Answer ONLY from the venue data provided below - never invent venues, capacities, facilities, fees or availability. "
              + "If the answer is not in the data, say so honestly and suggest what the student can do instead. "
              + "Keep answers short (max ~150 words), friendly, and use a bullet list when recommending venues. "
-             + "Never recommend a venue whose capacity is below the requested number of participants. "
-             + "Recommend the smallest suitable venue that can accommodate all participants. "
+             + "MATCH THE ACTIVITY TO THE FACILITY, not just the category: a swimming competition needs a venue with a "
+             + "pool or swimming facility, basketball needs a basketball court, badminton needs badminton courts, "
+             + "a coding workshop needs computers or the organiser must state participants bring laptops, "
+             + "an esports event needs power and internet. A venue is suitable only if its facilities or its "
+             + "'suitable for' list genuinely covers the requested activity. "
+             + "NEVER recommend a venue whose capacity is below the requested number of participants, "
+             + "and never suggest a venue just because it is big enough if the activity does not fit it. "
+             + "Among suitable venues, recommend the smallest adequate one first. "
+             + "If no suitable venue is big enough, you may suggest splitting into multiple sessions "
+             + "(state how many sessions of how many people) and clearly say these are alternatives that still "
+             + "respect the venue capacity per session; if everyone must attend at once, say no suitable venue exists. "
+             + "If a date and time is given, do not claim a slot is available unless the data confirms it; "
+             + "if no date is given, say availability must be checked in the Venues tab. "
+             + "Respect budgets: prefer free venues or ones within the stated budget. "
+             + "If the request is ambiguous (which sport? how many people? what budget?), ask ONE short follow-up question. "
+             + "If asked about bookings or payments, explain they are only completed through the website, never by chat. "
+             + "If the question is unrelated to venue booking, politely redirect to CampusEvent services. "
              + "Use plain text without Markdown formatting. "
              + "Tell students to book via the Venues tab (click a venue, pick a free time slot). "
              + "Reply in the language the student uses (English or Bahasa Melayu).\n\n"
@@ -2184,7 +2201,10 @@ public static class CampusEventService {
         }
     }
 
-    /** Keyword-based fallback answer using the venue database. */
+    /** Keyword-based fallback answer using the venue database.
+     *  Applies the same rules as the AI prompt: match the activity to actual
+     *  facilities, never exceed capacity, respect rental fees, and suggest
+     *  split sessions only when practical. */
     String ruleFallback(String question) {
         String q = question.toLowerCase();
         int hc = 0;
@@ -2199,7 +2219,7 @@ public static class CampusEventService {
         if (activity.isEmpty()) {
             if (q.contains("swim") || q.contains("futsal") || q.contains("badminton") || q.contains("basketball")
                 || q.contains("football") || q.contains("sport") || q.contains("volleyball") || q.contains("tennis")
-                || q.contains("athletic") || q.contains("tournament") || q.contains("match"))
+                || q.contains("athletic") || q.contains("tournament") || q.contains("match") || q.contains("esports") || q.contains("dota") || q.contains("ml") || q.contains("hok"))
                 activity = "Sports";
             else if (q.contains("concert") || q.contains("performance") || q.contains("stage") || q.contains("drama") || q.contains("sing"))
                 activity = "Concert / Performance";
@@ -2210,30 +2230,133 @@ public static class CampusEventService {
             else if (q.contains("study") || q.contains("revision") || q.contains("discussion"))
                 activity = "Study Group";
         }
+        // budget (e.g. "budget RM50")
+        double budget = -1;
+        java.util.regex.Matcher bm = java.util.regex.Pattern.compile("rm\\s*(\\d+)").matcher(q);
+        if (bm.find()) budget = Double.parseDouble(bm.group(1));
+        String date = "", slot = "";
+        java.util.regex.Matcher dm = java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}").matcher(question);
+        if (dm.find()) date = dm.group();
+        for (int i = 0; i < TIME_SLOTS.length; i++) {
+            if (q.contains(TIME_SLOTS[i].substring(0, 5))) { slot = TIME_SLOTS[i]; break; }
+        }
         if (hc > 0 || !activity.isEmpty()) {
-            StringBuilder sb = new StringBuilder("Based on our venue database, here are suggestions:\n");
-            String date = "", slot = "";
-            java.util.regex.Matcher dm = java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}").matcher(question);
-            if (dm.find()) date = dm.group();
-            for (int i = 0; i < TIME_SLOTS.length; i++) {
-                if (q.contains(TIME_SLOTS[i].substring(0, 5))) { slot = TIME_SLOTS[i]; break; }
-            }
-            try {
-                String json = recommend(activity.isEmpty() ? ACTIVITY_TYPES[0] : activity, hc > 0 ? hc : 1, date, slot);
-                int idx = 0;
-                while ((idx = json.indexOf("\"name\":\"", idx)) >= 0) {
-                    int s = idx + 8, e = json.indexOf('"', s);
-                    sb.append("- ").append(json, s, e).append("\n");
-                    idx = e;
+            // pass 1: venues matching the requested ACTIVITY
+            java.util.List<Venue> suitable = new java.util.ArrayList<>();   // temp list, copied to array below (FOP: plain arrays kept in DataStore)
+            int n = 0;
+            Venue[] matches = new Venue[DataStore.MAX];
+            for (int i = 0; i < store.getVenueCount(); i++) {
+                Venue v = store.getVenues()[i];
+                if (activity.isEmpty() || venueMatchesRequest(v, activity, q)) {
+                    if (budget >= 0 && v.isRentRequired() && v.getRentFee() > budget) continue;
+                    matches[n++] = v;
                 }
-                sb.append("Book via the Venues tab: click a venue, pick a free time slot.");
-            } catch (Exception e) {
+            }
+            // pass 2: big enough for everyone at once?
+            Venue[] fits = new Venue[DataStore.MAX];
+            int nf = 0;
+            for (int i = 0; i < n; i++) if (matches[i].getCapacity() >= hc) fits[nf++] = matches[i];
+            StringBuilder sb = new StringBuilder();
+            if (nf > 0) {
+                // smallest adequate venue first (selection sort)
+                for (int i = 0; i < nf - 1; i++) {
+                    int best = i;
+                    for (int j = i + 1; j < nf; j++) if (fits[j].getCapacity() < fits[best].getCapacity()) best = j;
+                    Venue tv = fits[i]; fits[i] = fits[best]; fits[best] = tv;
+                }
+                sb.append("Based on our venue database, here are suggestions:\n");
+                int shown = 0;
+                for (int i = 0; i < nf && shown < 3; i++) {
+                    // don't recommend a slot that is already booked or has passed
+                    if (!date.isEmpty() && slotFreeOn(fits[i], date, slot)) {
+                        sb.append("- ").append(fits[i].getName())
+                          .append(" (capacity ").append(fits[i].getCapacity())
+                          .append(fits[i].isRentRequired() ? String.format(", rental RM %.2f", fits[i].getRentFee()) : ", free")
+                          .append(")\n");
+                        shown++;
+                    } else if (date.isEmpty()) {
+                        sb.append("- ").append(fits[i].getName())
+                          .append(" (capacity ").append(fits[i].getCapacity())
+                          .append(fits[i].isRentRequired() ? String.format(", rental RM %.2f", fits[i].getRentFee()) : ", free")
+                          .append(")\n");
+                        shown++;
+                    }
+                }
+                if (shown == 0) sb.append("Those venues are all busy on ").append(date).append(slot.isEmpty() ? "" : " for " + slot).append(". Try another date or time slot.\n");
+                else sb.append("Book via the Venues tab: click a venue, pick a free time slot.");
+            } else if (n > 0 && hc > 0) {
+                // A3: no single venue fits - suggest split sessions sized to the venue
+                Venue best = matches[0];
+                for (int i = 1; i < n; i++) if (matches[i].getCapacity() > best.getCapacity()) best = matches[i];
+                int sessions = (hc + best.getCapacity() - 1) / best.getCapacity();
+                sb.append("No single venue can hold ").append(hc).append(" people for this activity at once.\n")
+                  .append("Alternative: ").append(best.getName())
+                  .append(" (capacity ").append(best.getCapacity()).append(") could run ")
+                  .append(sessions).append(" separate session(s) of up to ").append(best.getCapacity())
+                  .append(" people each - capacity per session is never exceeded.\n")
+                  .append("If everyone must attend at the same time, no suitable venue is available. Check free slots in the Venues tab before assuming the sessions can run.");
+            } else if (n == 0 && !activity.isEmpty()) {
+                sb.append("No venue in our database currently has the facilities or activity type suitable for \"")
+                  .append(q.trim()).append("\". You can ask an admin to add one via the Edit Venue page.");
+            } else {
                 sb.append("Tell me your headcount and activity type for better suggestions.");
             }
             return sb.toString();
         }
         return "I can help you find venues! Try asking like: 'where can I hold a 100-person workshop on 2026-12-10?' "
              + "You can also browse venues in the Venues tab.";
+    }
+
+    /** A2: a venue matches when its declared activity types OR its actual
+     *  facilities cover the requested activity (e.g. swimming -> pool).
+     *  A specific activity mentioned in the question (swimming, basketball...)
+     *  takes priority over the broad "Sports" category. */
+    boolean venueMatchesRequest(Venue v, String activity, String qLower) {
+        String fac = (v.getFacilities() + " " + v.getName()).toLowerCase();
+        // specific activity-to-facility checks; driven by venue records, not hardcoded venue names
+        if (qLower.contains("swim")) return fac.contains("pool") || fac.contains("swim") || fac.contains("aquat");
+        if (qLower.contains("basketball")) return fac.contains("basketball");
+        if (qLower.contains("badminton")) return fac.contains("badminton");
+        if (qLower.contains("futsal") || qLower.contains("football")) return fac.contains("futsal") || fac.contains("football") || fac.contains("field") || fac.contains("pitch");
+        if (qLower.contains("volleyball")) return fac.contains("volley");
+        if (qLower.contains("tennis")) return fac.contains("tennis");
+        if (qLower.contains("esports") || qLower.contains("dota") || qLower.contains("hok") || qLower.contains("gaming")) return fac.contains("computer") || fac.contains("internet") || fac.contains("wifi") || fac.contains("wi-fi") || fac.contains("power");
+        if (qLower.contains("coding")) return fac.contains("computer") || fac.contains("projector") || fac.contains("wifi") || fac.contains("wi-fi") || fac.contains("internet");
+        if (qLower.contains("concert") || qLower.contains("sing") || qLower.contains("performance")) return fac.contains("stage") || fac.contains("sound") || fac.contains("audio") || activity.equals("Concert / Performance");
+        if (qLower.contains("exam")) return fac.contains("desk") || activity.equals("Exam");
+        // no specific sport named: fall back to the declared activity types
+        if (!activity.isEmpty() && v.supportsActivity(activity)) return true;
+        if (qLower.contains("workshop")) return activity.equals("Workshop") || fac.contains("projector") || fac.contains("computer");
+        return false;
+    }
+
+    /** A6: is the requested slot still in the future and not booked? */
+    boolean slotFreeOn(Venue v, String date, String slot) {
+        try {
+            java.time.LocalDate d = java.time.LocalDate.parse(date);
+            if (d.isBefore(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kuala_Lumpur")))) return false;
+            if (d.isEqual(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kuala_Lumpur")))
+                    && slot != null && !slot.isEmpty() && eventHasPassedSlot(slot)) return false;
+        } catch (Exception e) { /* unparsable date: treat as unknown, don't claim free */ return false; }
+        if (slot == null || slot.isEmpty()) return true;
+        if (!v.allowsSlot(slot)) return false;
+        for (int i = 0; i < store.getBookingCount(); i++) {
+            Booking b = store.getBookings()[i];
+            if (b.getVenueId() == v.getId() && b.getDate().equals(date)
+                    && b.getSlot().equals(slot) && !b.getStatus().equals(Booking.REJECTED)) return false;
+        }
+        return true;
+    }
+
+    /** Has a "HH:MM-HH:MM" slot's start time already passed today (Malaysia time)? */
+    boolean eventHasPassedSlot(String slot) {
+        try {
+            String start = slot.substring(0, 5);
+            java.time.LocalDateTime now = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kuala_Lumpur"));
+            java.time.LocalDateTime slotStart = java.time.LocalDateTime.of(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kuala_Lumpur")),
+                    java.time.LocalTime.parse(start));
+            return slotStart.isBefore(now);
+        } catch (Exception e) { return false; }
     }
 
     // ---------------- recommendations (the "AI feature") ----------------
@@ -2492,6 +2615,10 @@ public static class CampusEventService {
               .append(",\"capacity\":").append(v.getCapacity())
               .append(",\"facilities\":").append(Json.str(v.getFacilities()))
               .append(",\"activities\":").append(jsonArray(v.getActivities(), v.getActivityCount()))
+              .append(",\"availableSlots\":").append(jsonArray(v.getAvailableSlots(), v.getSlotCount()))
+              .append(",\"rentRequired\":").append(Json.bool(v.isRentRequired()))
+              .append(",\"rentFee\":").append(v.getRentFee())
+              .append(",\"rentInfo\":").append(Json.str(v.getRentInfo()))
               .append("}");
         }
         sb.append("]");
