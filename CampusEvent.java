@@ -1448,7 +1448,25 @@ public static class FileManager {
  * Every rule violation throws a custom exception which the HTTP layer
  * converts into a JSON error for the frontend to display.
  */
-public static class CampusEventService {
+    /** Numbers-only field: digits with optional decimal point; letters or symbols are rejected. */
+    static void requireNumber(String label, String s) throws InvalidInputException {
+        if (s == null || s.trim().isEmpty())
+            throw new InvalidInputException(label + " must be a number.");
+        if (!s.trim().matches("[0-9]+(\\.[0-9]+)?"))
+            throw new InvalidInputException(label + " must be a number (digits only, no letters or symbols).");
+    }
+
+    /** Text-only field: letters, spaces and common punctuation; digits-only junk like "123" is rejected. */
+    static void requireText(String label, String s) throws InvalidInputException {
+        if (s == null || s.trim().isEmpty())
+            throw new InvalidInputException(label + " cannot be empty.");
+        if (!s.trim().matches(".*[A-Za-z\\p{L}].*"))
+            throw new InvalidInputException(label + " must contain letters (numbers-only text is not a valid " + label.toLowerCase() + ").");
+        if (s.trim().matches(".*[<>{}\\[\\]\\|\\^~].*"))
+            throw new InvalidInputException(label + " contains invalid characters.");
+    }
+
+    public static class CampusEventService {
     public static final String[] TIME_SLOTS = {
         "08:00-10:00", "10:00-12:00", "13:00-15:00", "15:00-17:00", "18:00-21:00"
     };
@@ -1465,6 +1483,7 @@ public static class CampusEventService {
         this.store = store;
         this.files = files;
     }
+
 
     private void persist() {
         try {
@@ -1599,7 +1618,7 @@ public static class CampusEventService {
 
     public String addVenue(String name, int capacity, String facilities, String[] activities)
             throws InvalidInputException {
-        if (name == null || name.trim().isEmpty()) throw new InvalidInputException("Venue name cannot be empty.");
+        requireText("Venue name", name);
         if (capacity <= 0) throw new InvalidInputException("Capacity must be at least 1.");
         if (activities == null || activities.length == 0) throw new InvalidInputException("Pick at least one activity type.");
         Venue v = new Venue(store.nextVenueId(), name.trim(), capacity, facilities == null ? "" : facilities.trim(), activities, activities.length);
@@ -2270,7 +2289,14 @@ public static class CampusEventService {
         for (int i = 0; i < TIME_SLOTS.length; i++) {
             if (q.contains(TIME_SLOTS[i].substring(0, 5))) { slot = TIME_SLOTS[i]; break; }
         }
-        if (hc > 0 || !activity.isEmpty()) {
+        // recognize activity words that don't match any ACTIVITY_TYPES key (e.g. "fun run")
+        boolean knownActivity = !activity.isEmpty();
+        if (!knownActivity && (q.contains("fun run") || q.contains("funrun") || q.contains("marathon")
+                || q.contains("jog") || q.contains("run ") || q.endsWith("run") || q.contains("tournament")
+                || q.contains("match") || q.contains("competition") || q.contains("event") || q.contains("gathering"))) {
+            knownActivity = true;   // the facility rules in venueMatchesRequest know what to do
+        }
+        if (hc > 0 || knownActivity) {
             // pass 1: venues matching the requested ACTIVITY
             int n = 0;
             Venue[] matches = new Venue[DataStore.MAX];
@@ -2324,7 +2350,7 @@ public static class CampusEventService {
                   .append(sessions).append(" separate session(s) of up to ").append(best.getCapacity())
                   .append(" people each - capacity per session is never exceeded.\n")
                   .append("If everyone must attend at the same time, no suitable venue is available. Check free slots in the Venues tab before assuming the sessions can run.");
-            } else if (n == 0 && !activity.isEmpty()) {
+            } else if (n == 0 && knownActivity) {
                 sb.append("No venue in our database currently has the facilities or activity type suitable for \"")
                   .append(q.trim()).append("\". You can ask an admin to add one via the Edit Venue page.");
             } else {
@@ -2772,6 +2798,8 @@ public static class Server {
                     if (store.getVenues()[i].getId() == vid) v = store.getVenues()[i];
                 if (v == null) throw new NotFoundException("Venue", String.valueOf(vid));
                 int cap = (int) num(field(b, "capacity"));
+                requireText("Venue name", field(b, "name"));
+                requireNumber("Capacity", field(b, "capacity"));
                 if (cap < 1) throw new InvalidInputException("Capacity must be at least 1.");
                 // capacity must still fit every existing booking
                 for (int i = 0; i < store.getBookingCount(); i++) {
@@ -2785,6 +2813,7 @@ public static class Server {
                 v.setFacilities(field(b, "facilities"));
                 if (!field(b, "availableSlots").isEmpty()) v.setSlots(field(b, "availableSlots").split("\\|"));
                 boolean rentRequired = truthy(field(b, "rentRequired"));
+                if (rentRequired) requireNumber("Rental fee", field(b, "rentFee"));
                 double rentFee = rentRequired ? num(field(b, "rentFee")) : 0;
                 if (rentRequired && rentFee < 0.5) throw new InvalidInputException("Please enter a valid rental fee (at least RM 0.50).");
                 v.setRent(rentRequired, rentFee, field(b, "rentInfo"));
