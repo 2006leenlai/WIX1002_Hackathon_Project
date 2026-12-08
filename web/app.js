@@ -642,17 +642,17 @@ async function openProfileModal(){
     <label>Current password</label>
     <div class="pw-row">
       <input id="pfOldPw" type="password" placeholder="Your current password">
-      <button type="button" class="pw-eye" onclick="togglePw('pfOldPw', this)" title="Show / hide password">👁</button>
+      <button type="button" class="pw-eye" onclick="togglePw('pfOldPw', this)" title="Show / hide password">🙉</button>
     </div>
     <label>New password</label>
     <div class="pw-row">
       <input id="pfNewPw" type="password" placeholder="At least 4 characters">
-      <button type="button" class="pw-eye" onclick="togglePw('pfNewPw', this)" title="Show / hide password">👁</button>
+      <button type="button" class="pw-eye" onclick="togglePw('pfNewPw', this)" title="Show / hide password">🙉</button>
     </div>
     <label>Confirm new password</label>
     <div class="pw-row">
       <input id="pfNewPw2" type="password" placeholder="Repeat the new password">
-      <button type="button" class="pw-eye" onclick="togglePw('pfNewPw2', this)" title="Show / hide password">👁</button>
+      <button type="button" class="pw-eye" onclick="togglePw('pfNewPw2', this)" title="Show / hide password">🙉</button>
     </div>
     <button class="btn secondary" style="margin-top:10px" onclick="changePassword()">🔑 Change Password</button>
     <button class="btn secondary" onclick="logout(); closeModal()">Logout</button>
