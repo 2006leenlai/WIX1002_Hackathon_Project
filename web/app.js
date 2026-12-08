@@ -963,7 +963,14 @@ function openJoinModal(bookingId){
     <label>Course / Faculty</label>
     <input id="joinCourse" placeholder="e.g. Bachelor of Computer Science (FAKUM)">
     <label>Year of study</label>
-    <input id="joinYear" placeholder="e.g. Year 1">
+    <select id="joinYear">
+      <option value="Foundation">Foundation</option>
+      <option value="Year 1" selected>Year 1</option>
+      <option value="Year 2">Year 2</option>
+      <option value="Year 3">Year 3</option>
+      <option value="Year 4">Year 4</option>
+      <option value="Postgraduate">Postgraduate</option>
+    </select>
     <label>Contact number</label>
     <input id="joinContact" type="tel" placeholder="e.g. 012-345 6789">
     <button class="btn success" onclick="confirmJoin(${bookingId})">Confirm Participation</button>
