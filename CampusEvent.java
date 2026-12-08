@@ -1939,7 +1939,9 @@ public static class FileManager {
         if (going >= limit) throw new EventFullException(b.getEventName(), limit);  // "Sorry, we are full!"
         if (year == null || year.trim().isEmpty()) throw new InvalidInputException("Please enter your year of study.");
         if (contact == null || !contact.trim().matches("[0-9+() -.]{7,}")) throw new InvalidInputException("Please enter a valid contact number (e.g. 012-345 6789).");
-        if (store.isParticipating(email, bookingId)) throw new NotParticipatingException(email, "already joined");
+        if (store.isParticipating(email, bookingId)) {
+            throw new InvalidInputException("You have already joined this event - check it in My Bookings.");
+        }
         // rule: the organizer of an event cannot participate in their own event
         if (b.getRequesterEmail() != null && b.getRequesterEmail().equalsIgnoreCase(email.trim())) {
             throw new InvalidInputException("You are the organiser of this event - organisers cannot participate in their own event.");
