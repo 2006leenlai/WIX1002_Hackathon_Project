@@ -323,7 +323,7 @@ function openBookForm(venueId, date, slot){
     <label>Booked by (who is booking this place)</label>
     <input id="bfOrganizer" placeholder="Full name of the person booking">
     <label>Contact number</label>
-    <input id="bfContact" type="tel" inputmode="numeric" placeholder="e.g. 0123456789 (digits only)">
+    <input id="bfContact" type="tel" inputmode="numeric" placeholder="e.g. 012-3456-7890 (numbers and - only)">
     <label>Participant limit (how many students can join)</label>
     <input id="bfPaxLimit" type="number" min="1" inputmode="numeric" placeholder="Numbers only, e.g. 150">
     <label>Why do you need this venue?</label>
@@ -366,7 +366,7 @@ async function submitBooking(venueId, date, slot){
   if (!name) { toast("Please enter an event name."); return; }
   if (!org) { toast("Please write who is booking this place."); return; }
   if (!contact) { toast("Please enter a contact number."); return; }
-  if (!/^[0-9]{9,15}$/.test(contact)) { toast("Contact number must be digits only, 9-15 numbers (no dashes or spaces, e.g. 0123456789)."); return; }
+  if (!/^[0-9-]{9,15}$/.test(contact)) { toast("Contact number must be 9-15 characters: numbers and dashes (-) only, no spaces or other symbols."); return; }
   if (!paxLimit || paxLimit < 1) { toast("Please set a participant limit for joining students."); return; }
   const paymentRequired = $("bfPaymentRequired").checked;
   const fee = paymentRequired ? parseFloat($("bfFee").value) : 0;
@@ -1632,7 +1632,7 @@ function openEditBookingModal(id){
     <label>Booked by</label>
     <input id="ebfOrganizer" value="${(b.organizer||"").replace(/"/g, "&quot;")}">
     <label>Contact number</label>
-    <input id="ebfContact" type="tel" inputmode="numeric" value="${b.contact || ""}" placeholder="Digits only, e.g. 0123456789">
+    <input id="ebfContact" type="tel" inputmode="numeric" value="${b.contact || ""}" placeholder="Numbers and - only, e.g. 012-3456-7890">
     <label>Participant limit (how many students can join)</label>
     <input id="ebfPaxLimit" type="number" min="1" inputmode="numeric" value="${b.paxLimit || b.headcount}" placeholder="Numbers only">
     <label>Why do you need this venue?</label>
@@ -1654,7 +1654,7 @@ async function submitBookingEdit(id){
   if (!name) { toast("Please enter an event name."); return; }
   if (!org) { toast("Please write who is booking this place."); return; }
   if (!contact) { toast("Please enter a contact number."); return; }
-  if (!/^[0-9]{9,15}$/.test(contact)) { toast("Contact number must be digits only, 9-15 numbers (no dashes or spaces, e.g. 0123456789)."); return; }
+  if (!/^[0-9-]{9,15}$/.test(contact)) { toast("Contact number must be 9-15 characters: numbers and dashes (-) only, no spaces or other symbols."); return; }
   if (!paxLimit || paxLimit < 1) { toast("Please set a participant limit for joining students."); return; }
   const joined = (b.participants || []).length;
   if (paxLimit < joined) { toast(`Participant limit can't be lower than the ${joined} students already joined.`); return; }

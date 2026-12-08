@@ -1801,8 +1801,8 @@ public static class FileManager {
             throw new InvalidInputException("Cannot book a date or time slot that has already passed (Malaysia time).");
         }
         if (organizer == null || organizer.trim().isEmpty()) throw new InvalidInputException("Please write who is booking this place.");
-        if (contact == null || !contact.trim().matches("[0-9]{9,15}")) {
-            throw new InvalidInputException("Contact number must be digits only, 9-15 numbers (no dashes or spaces).");
+        if (contact == null || !contact.trim().matches("[0-9-]{9,15}")) {
+            throw new InvalidInputException("Contact number must be 9-15 characters: numbers and dashes (-) only, no spaces or other symbols.");
         }
         if (paxLimit <= 0) throw new InvalidInputException("Participant limit must be a number of at least 1.");
         if (teamEvent && (teamSize < 2 || teamSize > 20)) throw new InvalidInputException("Team size must be between 2 and 20.");
