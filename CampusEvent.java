@@ -2367,6 +2367,11 @@ public static class FileManager {
              + "If a date and time is given, do not claim a slot is available unless the data confirms it; "
              + "if no date is given, say availability must be checked in the Venues tab. "
              + "Respect budgets: prefer free venues or ones within the stated budget. "
+             + "For HOW-TO questions (how to check my events, how to join, how to pay, how to cancel, how approval works, "
+             + "where my reminder is): answer the procedure step by step from the app's features - discover tab to join events, "
+             + "My Bookings tab for your bookings and payments, notification bell for reminders, profile for password change - "
+             + "and do NOT list venue suggestions. "
+             + "Understand slightly misspelled questions (hpw, chek, atend) as the intended word. "
              + "If the request is ambiguous (which sport? how many people? what budget?), ask ONE short follow-up question. "
              + "If asked about bookings or payments, explain they are only completed through the website, never by chat. "
              + "If the question is unrelated to venue booking, politely redirect to CampusEvent services. "
@@ -2427,6 +2432,26 @@ public static class FileManager {
      *  (as opposed to general how-to questions about booking procedures). */
     boolean isVenueRecommendationQuestion(String question) {
         String q = question.toLowerCase();
+
+        // HOW-TO / PROCEDURE questions are NOT venue requests even when they
+        // mention words like "event" - the user wants guidance, not a venue list.
+        // Spelling is tolerated (hpw->how, chek->check, atend->attend ...).
+        String normalized = " " + q.replaceAll("[^a-z0-9 ]", " ").replaceAll("\s+", " ") + " ";
+        String corrected = normalized
+                .replace(" hpw ", " how ").replace(" chek ", " check ").replace(" chck ", " check ")
+                .replace(" atend ", " attend ").replace(" atending ", " attending ")
+                .replace(" joinned ", " joined ").replace(" showw ", " show ")
+                .replace(" find ", " check ").replace(" wat ", " what ").replace(" hw ", " how ");
+        boolean howTo = corrected.contains(" how ")
+                || corrected.contains(" check ") || corrected.contains(" view ")
+                || corrected.contains(" see ") || corrected.contains(" track ")
+                || corrected.contains(" status ") || corrected.contains(" cancel ")
+                || corrected.contains(" pay ") || corrected.contains(" payment ")
+                || corrected.contains(" upcoming ") || corrected.contains(" attending ")
+                || corrected.contains(" joined ") || corrected.contains(" my event")
+                || corrected.contains(" approve ") || corrected.contains(" register ");
+        if (howTo) return false;
+
         boolean asksForVenue = q.contains("venue") || q.contains("where can") || q.contains("where should")
                 || q.contains("recommend") || q.contains("suggest") || q.contains("hold") || q.contains("organize")
                 || q.contains("organise") || q.contains("book a place") || q.contains("space for");
