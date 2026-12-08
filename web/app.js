@@ -455,8 +455,6 @@ function toggleSignupMode(){
   $("signupFields").style.display = toSignup ? "block" : "none";
   $("signupCourseLabel").style.display = (toSignup && loginMode === "student") ? "block" : "none";
   $("signupCourse").style.display = (toSignup && loginMode === "student") ? "block" : "none";
-  $("signupConfirmLabel").style.display = toSignup ? "block" : "none";
-  $("signupConfirmRow").style.display = toSignup ? "block" : "none";
   $("switchModeHint").innerHTML = toSignup
     ? 'Already have an account? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Log in</a>'
     : 'New here? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Sign up</a> to create your profile. '
@@ -477,7 +475,6 @@ async function login(){
     if (!contact) { toast("Please enter your contact number."); return; }
     const pw = $("loginPassword").value;
     if (!pw || pw.length < 4) { toast("Password must be at least 4 characters."); return; }
-    if (pw !== $("signupConfirm").value) { toast("Passwords do not match."); return; }
     try {
       const u = await api("/api/signup", { email, name, course, matricNo, contact, password: pw });
       session = { email: u.email, name: u.name, role: u.role, course: u.course };
@@ -510,7 +507,7 @@ async function login(){
 function finishLogin(u){
   session = { email: u.email, name: u.name, role: u.role, course: u.course };
   localStorage.setItem("um_session", JSON.stringify(session));
-  $("loginPassword").value = ""; $("signupConfirm").value = "";
+  $("loginPassword").value = "";
   // no notification on login — the greeting lives on the Discover page card
   renderSession(); renderProfileChip(); renderDiscover();
 }

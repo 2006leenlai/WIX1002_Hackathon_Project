@@ -321,11 +321,6 @@
         <input id="loginPassword" type="password" placeholder="Your password">
         <button type="button" class="pw-eye" onclick="togglePw('loginPassword', this)" title="Show / hide password">🙉</button>
       </div>
-      <label id="signupConfirmLabel" style="display:none">Confirm password</label>
-      <div class="pw-row" id="signupConfirmRow" style="display:none">
-        <input id="signupConfirm" type="password" placeholder="Repeat the same password">
-        <button type="button" class="pw-eye" onclick="togglePw('signupConfirm', this)" title="Show / hide password">🙉</button>
-      </div>
       <div id="signupFields" style="display:none">
         <label>Full name</label>
         <input id="signupName" placeholder="e.g. Ali Zakaria">
@@ -510,6 +505,6 @@
 
 <link rel="stylesheet" href="styles.css?v=57">
 <script>window.onerror = function(msg){ var t = document.getElementById("toast"); if(t){ t.textContent = "JS ERROR: " + msg; t.classList.add("show"); } };</script>
-<script src="app.js?v=66"></script>
+<script src="app.js?v=67"></script>
 </body>
 </html>
