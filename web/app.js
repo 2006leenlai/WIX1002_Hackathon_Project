@@ -177,16 +177,17 @@ function toggleNotifPanel(e){
   renderBell();
 }
 function countUnread(){
+  // notifications are only readable AFTER logging in — a visitor who has not
+  // entered the app (logged out) sees no badge and no notification content
+  if (!session) return 0;
   let count = 0;
   const lr = getLastRead();
-  // personal notifications (welcome, chat replies, reminders) - after login only
-  if (session) {
-    count += userNotifs.filter(n => n.email === session.email && n.at > lr).length;
-  }
-  // event broadcasts - visible to everyone, including guests
+  // personal notifications (welcome, chat replies, reminders)
+  count += userNotifs.filter(n => n.email === session.email && n.at > lr).length;
+  // event broadcasts - only once logged in
   count += broadcasts.filter(b => b.at > lr).length;
   // staff: pending booking requests they haven't decided yet
-  if (session && session.role === "ADMIN") {
+  if (session.role === "ADMIN") {
     count += bookings.filter(b => (b.status||"").toLowerCase() === "pending" && b.createdAt > lr).length;
   }
   return count;
@@ -199,14 +200,17 @@ function renderBell(){
 }
 function renderNotifs(){
   const panel = $("notifPanel");
+  // notifications are private/readable only after entering the app (login)
+  if (!session) {
+    panel.innerHTML = '<div class="notif-item">🔐 Please log in first — notifications can be read after you enter the app.</div>';
+    return;
+  }
   const lr = getLastRead();
   const items = [];
-  // personal notifications only exist after login
-  if (session) {
-    userNotifs.filter(n => n.email === session.email && n.at > lr).forEach(n =>
-      items.push(`<div class="notif-item">${n.text}<time>${new Date(n.at).toLocaleString()}</time></div>`));
-  }
-  // event broadcasts: everyone sees these, including before login
+  // personal notifications (welcome, chat replies, reminders)
+  userNotifs.filter(n => n.email === session.email && n.at > lr).forEach(n =>
+    items.push(`<div class="notif-item">${n.text}<time>${new Date(n.at).toLocaleString()}</time></div>`));
+  // event broadcasts - readable after login
   broadcasts.filter(b => b.at > lr).forEach(b =>
     items.push(`<div class="notif-item">📢 ${b.text}<time>${new Date(b.at).toLocaleString()}</time></div>`));
   panel.innerHTML = items.length ? items.join("") : '<div class="notif-item">No unread notifications. 🎉</div>';
@@ -523,6 +527,8 @@ function renderSession(){
     $("userCard").style.display = "block";
     $("eventsCard").style.display = "block";
     document.querySelector("nav").style.display = "";
+    // bell becomes visible only after login (notifications readable inside the app)
+    document.querySelector(".bell-wrap").style.display = "";
     $("userName").textContent = session.name;
     $("userEmail").textContent = session.email;
     // role-based tabs: staff only review bookings (Admin); students get venue/event tabs
@@ -567,6 +573,9 @@ function renderSession(){
     $("userCard").style.display = "none";
     $("eventsCard").style.display = "none";
     document.querySelector("nav").style.display = "none";
+    // notifications are hidden until the user logs in and enters the app
+    document.querySelector(".bell-wrap").style.display = "none";
+    $("notifPanel").classList.remove("open");
     // make sure no page content shows behind the login card
     document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
     $("page-discover").classList.add("active");
