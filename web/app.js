@@ -332,7 +332,7 @@ function openBookForm(venueId, date, slot){
     <label style="font-weight:400; margin-top:4px"><input type="checkbox" id="bfPaymentRequired" onchange="togglePaymentFields()" style="width:auto; margin-right:6px"> This event requires a participation fee</label>
     <div id="bfPaymentFields" style="display:none; margin-top:8px">
       <label>Fee amount (RM, per participant)</label>
-      <input id="bfFee" type="number" min="1" step="0.50" placeholder="e.g. 10">
+      <input id="bfFee" type="number" min="1" step="0.50" inputmode="decimal" placeholder="Numbers only, e.g. 10">
       <label>Payment instructions for participants</label>
       <textarea id="bfPaymentInfo" rows="2" placeholder="e.g. Pay to DuitNow 012-3456789 (Ali Zakaria) and reply in the chat with your receipt number."></textarea>
     </div>
@@ -340,7 +340,7 @@ function openBookForm(venueId, date, slot){
     <label style="font-weight:400; margin-top:4px"><input type="checkbox" id="bfTeamEvent" onchange="$('bfTeamFields').style.display=this.checked?'block':'none'" style="width:auto; margin-right:6px"> This is a team event (participants join in teams)</label>
     <div id="bfTeamFields" style="display:none; margin-top:8px">
       <label>Team size (students per team)</label>
-      <input id="bfTeamSize" type="number" min="2" max="20" placeholder="e.g. 4">
+      <input id="bfTeamSize" type="number" min="2" max="20" inputmode="numeric" placeholder="Numbers only, 2-20, e.g. 4">
       <p class="hint">Participants create a team (getting a short code like TEAM-7F3K) or join a friend's team with the code. The participant limit still counts people, not teams.</p>
     </div>
     <label>Event picture (poster/flyer) — participants will see it</label>
@@ -370,11 +370,13 @@ async function submitBooking(venueId, date, slot){
   if (!paxLimit || paxLimit < 1) { toast("Please set a participant limit for joining students."); return; }
   const paymentRequired = $("bfPaymentRequired").checked;
   const fee = paymentRequired ? parseFloat($("bfFee").value) : 0;
+  if (paymentRequired && !/^[0-9]+(\.[0-9]{1,2})?$/.test($("bfFee").value.trim())) { toast("Fee must be a number (e.g. 10 or 10.50)."); return; }
   const paymentInfo = paymentRequired ? $("bfPaymentInfo").value.trim() : "";
   if (paymentRequired && (!fee || fee < 0.5)) { toast("Please enter a valid fee (at least RM 0.50)."); return; }
   const teamEvent = $("bfTeamEvent").checked;
   const teamSize = teamEvent ? parseInt($("bfTeamSize").value, 10) : 0;
-  if (teamEvent && (!teamSize || teamSize < 2)) { toast("Please set a team size (at least 2 per team)."); return; }
+  if (teamEvent && !/^[0-9]+$/.test($("bfTeamSize").value.trim())) { toast("Team size must be a number (digits only, 2-20)."); return; }
+  if (teamEvent && (!teamSize || teamSize < 2 || teamSize > 20)) { toast("Please set a team size between 2 and 20 per team."); return; }
   const fileInput = $("bfPoster");
   const posterFile = fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
   let posterMime = "";
@@ -981,8 +983,9 @@ async function confirmJoin(bookingId){
     const sel = document.querySelector('input[name="teamAction"]:checked');
     teamAction = sel ? sel.value : "";
     if (teamAction === "join") {
-      teamCode = $("joinTeamCode").value.trim();
+      teamCode = $("joinTeamCode").value.trim().toUpperCase();
       if (!teamCode) { toast("Please enter your friend's team code."); return; }
+      if (!/^TEAM-[A-Z0-9]{4}$/.test(teamCode)) { toast("Team code format is TEAM-XXXX (4 letters/numbers after TEAM-, e.g. TEAM-7F3K)."); return; }
     }
   }
   try {
@@ -992,6 +995,7 @@ async function confirmJoin(bookingId){
       const payNote = $("joinPayNote") ? $("joinPayNote").value.trim() : "";
       const payFile = $("joinPayReceipt") && $("joinPayReceipt").files && $("joinPayReceipt").files[0];
       if (!payNote) { toast("Please enter your payment reference (receipt number)."); return; }
+      if (!/^[A-Za-z0-9\-/ ]{4,40}$/.test(payNote)) { toast("Payment reference can only contain letters, numbers, dashes and spaces (e.g. DuitNow receipt 8837192)."); return; }
       if (!payFile) { toast("Please upload your receipt image (screenshot of your payment)."); return; }
       const dataUrl = await new Promise((resolve, reject) => {
         const r2 = new FileReader();

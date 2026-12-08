@@ -1825,7 +1825,7 @@ public static class FileManager {
             throw new InvalidInputException("Contact number must be 9-15 characters: numbers and dashes (-) only, no spaces or other symbols.");
         }
         if (paxLimit <= 0) throw new InvalidInputException("Participant limit must be a number of at least 1.");
-        if (teamEvent && (teamSize < 2 || teamSize > 20)) throw new InvalidInputException("Team size must be between 2 and 20.");
+        if (teamEvent && (teamSize < 2 || teamSize > 20)) throw new InvalidInputException("Team size must be a number between 2 and 20.");
         // headcount is derived from the participant limit (organizer no longer enters it)
         if (headcount <= 0) headcount = paxLimit;
         if (headcount > v.getCapacity()) {
@@ -1847,6 +1847,9 @@ public static class FileManager {
         b.setTeamEvent(teamEvent);
         b.setTeamSize(teamEvent ? teamSize : 0);
         b.setPaymentRequired(paymentRequired);
+        if (paymentRequired && (Double.isNaN(fee) || fee < 0.5)) {
+            throw new InvalidInputException("Fee must be a number of at least RM 0.50.");
+        }
         b.setFee(paymentRequired ? fee : 0);
         b.setPaymentInfo(paymentRequired ? paymentInfo : "");
         // rent comes from the venue's admin-set fee
