@@ -1080,7 +1080,7 @@ function renderOrganizerLeaveInbox(bookingId){
 }
 async function decideLeave(reqId, approve){
   try {
-    await api("/api/leave/decide", { id: reqId, approve });
+    await api("/api/leave/decide", { id: reqId, approve, adminEmail: session.email });
     await refreshState();
     toast(approve ? "Leave approved — place freed up." : "Leave declined — participant kept.");
     renderDiscover(); renderBell();
@@ -1880,7 +1880,7 @@ async function saveVenue(){
   if (!cap || cap < 1) { toast("Please enter a capacity."); return; }
   if (!acts.length) { toast("Pick at least one activity type."); return; }
   try {
-    await api("/api/venues/add", { name, capacity: cap, facilities, activities: acts.join("|") });
+    await api("/api/venues/add", { name, capacity: cap, facilities, activities: acts.join("|"), adminEmail: session.email });
     await refreshState();
     notify(`🏫 New venue added: ${name} (${cap} seats).`);
     toast("Venue added (saved to data file by the Java backend).");
@@ -2011,12 +2011,12 @@ async function saveEditVenue(){
   if (rentRequired && (!rentFee || rentFee < 0.5)) { toast("Please enter a valid rental fee (at least RM 0.50)."); return; }
   try {
     if (editId) {
-      await api("/api/venues/update", { id: editId, name, capacity: cap, facilities, activities: acts.join("|"), availableSlots: slots.join("|"), rentRequired: rentRequired ? "true" : "false", rentFee: rentRequired ? rentFee : "", rentInfo });
+      await api("/api/venues/update", { id: editId, name, capacity: cap, facilities, activities: acts.join("|"), availableSlots: slots.join("|"), rentRequired: rentRequired ? "true" : "false", rentFee: rentRequired ? rentFee : "", rentInfo, adminEmail: session.email });
       await refreshState();
       notify(`🏫 Venue updated: ${name} (${cap} seats).`);
       toast("Venue updated.");
     } else {
-      await api("/api/venues/add", { name, capacity: cap, facilities, activities: acts.join("|"), availableSlots: slots.join("|"), rentRequired: rentRequired ? "true" : "false", rentFee: rentRequired ? rentFee : "", rentInfo });
+      await api("/api/venues/add", { name, capacity: cap, facilities, activities: acts.join("|"), availableSlots: slots.join("|"), rentRequired: rentRequired ? "true" : "false", rentFee: rentRequired ? rentFee : "", rentInfo, adminEmail: session.email });
       await refreshState();
       notify(`🏫 New venue added: ${name} (${cap} seats).`);
       toast("New venue added.");

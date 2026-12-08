@@ -3022,6 +3022,7 @@ public static class Server {
             String b = bodyOf(ex);
             // admin edits a venue: capacity, activities, available slots, rental fee
             try {
+                service.requireAdmin(field(b, "adminEmail"));
                 int vid = (int) num(field(b, "id"));
                 Venue v = null;
                 for (int i = 0; i < store.getVenueCount(); i++)
@@ -3180,6 +3181,11 @@ public static class Server {
         });
         route(server, "/api/leave/decide", ex -> {
             String b = bodyOf(ex);
+            try {
+                service.requireAdmin(field(b, "adminEmail"));
+            } catch (CampusEventException e) {
+                return "{\"error\":" + Json.str(e.getMessage()) + "}";
+            }
             return service.decideLeave((int) num(field(b, "id")), bool(field(b, "approve")));
         });
         route(server, "/api/recommend", ex -> {
@@ -3198,6 +3204,11 @@ public static class Server {
         });
         route(server, "/api/venues/add", ex -> {
             String b = bodyOf(ex);
+            try {
+                service.requireAdmin(field(b, "adminEmail"));
+            } catch (CampusEventException e) {
+                return "{\"error\":" + Json.str(e.getMessage()) + "}";
+            }
             String actsRaw = field(b, "activities");
             String[] acts = actsRaw.isEmpty() ? new String[0] : actsRaw.split("\\|");
             return service.addVenue(field(b, "name"),
