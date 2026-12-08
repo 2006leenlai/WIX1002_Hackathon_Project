@@ -459,7 +459,8 @@ function toggleSignupMode(){
   $("signupConfirmRow").style.display = toSignup ? "block" : "none";
   $("switchModeHint").innerHTML = toSignup
     ? 'Already have an account? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Log in</a>'
-    : 'New here? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Sign up</a> to create your profile.';
+    : 'New here? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Sign up</a> to create your profile. '
+      + '<a href="#" onclick="openForgotPassword(); return false;" style="color:var(--primary)">Forgot password?</a>';
   renderAuthUI();
 }
 async function login(){
@@ -685,6 +686,48 @@ async function saveProfile(){
     $("pfMsg").textContent = "✅ Profile saved — it will load automatically next time you log in.";
     toast("Profile updated and saved.");
   } catch (e) { $("pfMsg").textContent = "⚠️ " + e.message; }
+}
+
+/* Forgot password: small dialog to reset the password by verifying the
+   matric/staff number - no old password needed */
+function openForgotPassword(){
+  openModal(`
+    <h2>Reset Password</h2>
+    <p class="hint" style="margin-top:0">Enter your email, matric/staff number and a new password. The matric number must match your account.</p>
+    <label>Account email</label>
+    <input id="fpEmail" placeholder="yourname@siswa.um.edu.my">
+    <label>Matric / staff number</label>
+    <input id="fpMatric" placeholder="e.g. 26004530">
+    <label>New password</label>
+    <div class="pw-row">
+      <input id="fpNewPw" type="password" placeholder="At least 4 characters">
+      <button type="button" class="pw-eye" onclick="togglePw('fpNewPw', this)" title="Show / hide password">🙉</button>
+    </div>
+    <label>Confirm new password</label>
+    <div class="pw-row">
+      <input id="fpNewPw2" type="password" placeholder="Repeat the new password">
+      <button type="button" class="pw-eye" onclick="togglePw('fpNewPw2', this)" title="Show / hide password">🙉</button>
+    </div>
+    <div id="fpMsg" class="hint" style="margin-top:6px"></div>
+    <button class="btn" onclick="submitForgotPassword()">🔑 Reset Password</button>
+    <button class="btn secondary" onclick="closeModal()">Cancel</button>
+  `);
+}
+async function submitForgotPassword(){
+  const email = $("fpEmail").value.trim().toLowerCase();
+  const matric = $("fpMatric").value.trim();
+  const newPw = $("fpNewPw").value;
+  const newPw2 = $("fpNewPw2").value;
+  if (!email) { toast("Please enter your account email."); return; }
+  if (!matric) { toast("Please enter your matric/staff number."); return; }
+  if (!newPw || newPw.length < 4) { toast("New password must be at least 4 characters."); return; }
+  if (newPw !== newPw2) { toast("Passwords do not match."); return; }
+  try {
+    const u = await api("/api/reset-password", { email, matricNo: matric, newPassword: newPw });
+    closeModal();
+    toast("Password reset. You can log in with the new password now.");
+    finishLogin(u);
+  } catch (e) { $("fpMsg").textContent = "⚠️ " + e.message; }
 }
 
 /* bank-style show/hide: click the eye to reveal what you are typing, click again to hide */

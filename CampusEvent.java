@@ -1621,6 +1621,26 @@ public static class FileManager {
         return ownProfileJson(u);
     }
 
+    /** Forgot password: reset without the old password by proving identity with
+     *  the account's matric/staff number. Works for accounts with or without a
+     *  password (legacy accounts can set one here too). */
+    public String resetPassword(String email, String matricNo, String newPassword)
+            throws InvalidInputException, NotFoundException {
+        if (matricNo == null || matricNo.trim().isEmpty()) {
+            throw new InvalidInputException("Please enter your matric/staff number to verify your identity.");
+        }
+        if (newPassword == null || newPassword.length() < 4) {
+            throw new InvalidInputException("New password must be at least 4 characters.");
+        }
+        User u = findUser(email == null ? "" : email.trim().toLowerCase());
+        if (!u.getMatricNo().trim().equalsIgnoreCase(matricNo.trim())) {
+            throw new InvalidInputException("Matric/staff number does not match this account.");
+        }
+        u.setPasswordHash(hashPassword(newPassword));
+        persist();
+        return ownProfileJson(u);
+    }
+
     /** Change password: verifies the OLD password before allowing the change. */
     public String changePassword(String email, String oldPassword, String newPassword)
             throws InvalidInputException, NotFoundException {
@@ -2974,6 +2994,10 @@ public static class Server {
         route(server, "/api/set-password", ex -> {
             String b = bodyOf(ex);
             return service.setPassword(field(b, "email"), field(b, "password"));
+        });
+        route(server, "/api/reset-password", ex -> {
+            String b = bodyOf(ex);
+            return service.resetPassword(field(b, "email"), field(b, "matricNo"), field(b, "newPassword"));
         });
         route(server, "/api/change-password", ex -> {
             String b = bodyOf(ex);
