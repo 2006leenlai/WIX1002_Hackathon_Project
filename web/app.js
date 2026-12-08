@@ -456,7 +456,7 @@ function toggleSignupMode(){
   $("signupCourseLabel").style.display = (toSignup && loginMode === "student") ? "block" : "none";
   $("signupCourse").style.display = (toSignup && loginMode === "student") ? "block" : "none";
   $("signupConfirmLabel").style.display = toSignup ? "block" : "none";
-  $("signupConfirm").style.display = toSignup ? "block" : "none";
+  $("signupConfirmRow").style.display = toSignup ? "block" : "none";
   $("switchModeHint").innerHTML = toSignup
     ? 'Already have an account? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Log in</a>'
     : 'New here? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Sign up</a> to create your profile.';
@@ -640,11 +640,20 @@ async function openProfileModal(){
     <button class="btn" onclick="saveProfile()">💾 Save Profile</button>
     <hr style="margin:16px 0; border:none; border-top:1px solid var(--gray-200)">
     <label>Current password</label>
-    <input id="pfOldPw" type="password" placeholder="Your current password">
+    <div class="pw-row">
+      <input id="pfOldPw" type="password" placeholder="Your current password">
+      <button type="button" class="pw-eye" onclick="togglePw('pfOldPw', this)" title="Show / hide password">👁</button>
+    </div>
     <label>New password</label>
-    <input id="pfNewPw" type="password" placeholder="At least 4 characters">
+    <div class="pw-row">
+      <input id="pfNewPw" type="password" placeholder="At least 4 characters">
+      <button type="button" class="pw-eye" onclick="togglePw('pfNewPw', this)" title="Show / hide password">👁</button>
+    </div>
     <label>Confirm new password</label>
-    <input id="pfNewPw2" type="password" placeholder="Repeat the new password">
+    <div class="pw-row">
+      <input id="pfNewPw2" type="password" placeholder="Repeat the new password">
+      <button type="button" class="pw-eye" onclick="togglePw('pfNewPw2', this)" title="Show / hide password">👁</button>
+    </div>
     <button class="btn secondary" style="margin-top:10px" onclick="changePassword()">🔑 Change Password</button>
     <button class="btn secondary" onclick="logout(); closeModal()">Logout</button>
     <button class="btn secondary" onclick="closeModal()">Close</button>
@@ -676,6 +685,16 @@ async function saveProfile(){
     $("pfMsg").textContent = "✅ Profile saved — it will load automatically next time you log in.";
     toast("Profile updated and saved.");
   } catch (e) { $("pfMsg").textContent = "⚠️ " + e.message; }
+}
+
+/* bank-style show/hide: click the eye to reveal what you are typing, click again to hide */
+function togglePw(id, btn){
+  const input = document.getElementById(id);
+  if (!input) return;
+  const showing = input.type === "text";
+  input.type = showing ? "password" : "text";
+  btn.textContent = showing ? "👁" : "🙈";
+  btn.title = showing ? "Show password" : "Hide password";
 }
 
 async function changePassword(){
