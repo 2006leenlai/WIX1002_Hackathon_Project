@@ -633,11 +633,13 @@ public static class Venue {
     public String[] getAvailableSlots() { return availableSlots; }
     public int getSlotCount() { return slotCount; }
     public boolean hasSlotRestriction() { return slotCount > 0; }
+    /** True when this venue allows the given time slot (no restriction = all allowed). */
     public boolean allowsSlot(String slot) {
         if (slotCount == 0) return true;
         for (int i = 0; i < slotCount; i++) if (availableSlots[i].equals(slot)) return true;
         return false;
     }
+    /** Replaces the venue's configured time slots; blanks are dropped. */
     public void setSlots(String[] slots) {
         slotCount = 0;
         for (int i = 0; i < slots.length && slotCount < availableSlots.length; i++) {
@@ -653,6 +655,7 @@ public static class Venue {
         rentRequired = r; rentFee = f; rentInfo = info == null ? "" : info;
     }
 
+    /** True when the venue's declared activity types include the given activity. */
     public boolean supportsActivity(String activity) {
         for (int i = 0; i < activityCount; i++) {
             if (activities[i].equalsIgnoreCase(activity)) return true;
@@ -850,6 +853,7 @@ public static class Booking {
         this.reason = reason;
     }
 
+    /** True when two bookings fight over the same venue, date and time slot. */
     public boolean clashesWith(Booking other) {
         return other.venueId == this.venueId
             && other.date.equals(this.date)
@@ -1115,6 +1119,7 @@ public static class DataStore {
         arr[count - 1] = null;
     }
 
+    /** Removes a participation by shifting the array left; returns true if found. */
     public boolean removeParticipation(String email, int bookingId) {
         for (int i = 0; i < participationCount; i++) {
             Participation p = participations[i];
@@ -1151,6 +1156,7 @@ public static class DataStore {
 
     // ------- finders -------
 
+    /** Returns the venue with this id or throws NotFoundException. */
     public Venue findVenue(int id) throws NotFoundException {
         for (int i = 0; i < venueCount; i++) {
             if (venues[i].getId() == id) return venues[i];
@@ -1158,6 +1164,7 @@ public static class DataStore {
         throw new NotFoundException("Venue", String.valueOf(id));
     }
 
+    /** Returns the booking with this id or throws NotFoundException. */
     public Booking findBooking(int id) throws NotFoundException {
         for (int i = 0; i < bookingCount; i++) {
             if (bookings[i].getId() == id) return bookings[i];
@@ -1165,6 +1172,7 @@ public static class DataStore {
         throw new NotFoundException("Booking", String.valueOf(id));
     }
 
+    /** Counts how many students are registered for a booking. */
     public int countParticipations(int bookingId) {
         int n = 0;
         for (int i = 0; i < participationCount; i++) {
@@ -1173,6 +1181,7 @@ public static class DataStore {
         return n;
     }
 
+    /** True when this email is already registered for the booking. */
     public boolean isParticipating(String email, int bookingId) {
         for (int i = 0; i < participationCount; i++) {
             if (participations[i].getEmail().equals(email) && participations[i].getBookingId() == bookingId) return true;
@@ -1180,6 +1189,7 @@ public static class DataStore {
         return false;
     }
 
+    /** Returns the team with this id or throws NotFoundException. */
     public Team findTeam(int id) throws NotFoundException {
         for (int i = 0; i < teamCount; i++) {
             if (teams[i].getId() == id) return teams[i];
@@ -1187,6 +1197,7 @@ public static class DataStore {
         throw new NotFoundException("Team", String.valueOf(id));
     }
 
+    /** Finds a team in an event by its join code (case-insensitive). */
     public Team findTeamByCode(String code, int bookingId) {
         for (int i = 0; i < teamCount; i++) {
             if (teams[i].getCode().equalsIgnoreCase(code) && teams[i].getBookingId() == bookingId) return teams[i];
@@ -1194,6 +1205,7 @@ public static class DataStore {
         return null;
     }
 
+    /** Counts the members of a team. */
     public int countTeamMembers(int teamId) {
         int n = 0;
         for (int i = 0; i < teamMemberCount; i++) {
@@ -1202,6 +1214,7 @@ public static class DataStore {
         return n;
     }
 
+    /** True when this email belongs to the given team. */
     public boolean isTeamMember(String email, int teamId) {
         for (int i = 0; i < teamMemberCount; i++) {
             if (teamMembers[i].getEmail().equals(email) && teamMembers[i].getBookingId() == -teamId) return true;
@@ -1209,10 +1222,15 @@ public static class DataStore {
         return false;
     }
 
+    /** Next free team id = highest existing id + 1 (safe with any file order). */
     public int nextTeamId() { int m = 0; for (int i = 0; i < teamCount; i++) m = Math.max(m, teams[i].getId()); return m + 1; }
-    public int nextVenueId()   { return venueCount == 0 ? 1 : venues[venueCount - 1].getId() + 1; }
+    /** Next free venue id = highest existing id + 1 (safe with any file order). */
+    public int nextVenueId()   { int m = 0; for (int i = 0; i < venueCount; i++) m = Math.max(m, venues[i].getId()); return m + 1; }
+    /** Next free booking id = highest existing id + 1 (safe with any file order). */
     public int nextBookingId() { int m = 0; for (int i = 0; i < bookingCount; i++) m = Math.max(m, bookings[i].getId()); return m + 1; }
+    /** Next free leave-request id = highest existing id + 1 (safe with any file order). */
     public int nextLeaveId()   { int m = 0; for (int i = 0; i < leaveRequestCount; i++) m = Math.max(m, leaveRequests[i].getId()); return m + 1; }
+    /** Writes every record to the data file, one line per record, oldest format first. */
 }
 
 
@@ -1233,6 +1251,7 @@ public static class FileManager {
         this.filePath = filePath;
     }
 
+    /** Writes every record to the data file, one line per record. */
     public void save(DataStore store) throws IOException {
         BufferedWriter w = new BufferedWriter(new FileWriter(filePath));
         try {
@@ -1265,6 +1284,7 @@ public static class FileManager {
             for (int i = 0; i < store.getChatCount(); i++) {
                 w.write(store.getChats()[i].toFileString());
                 w.newLine();
+    /** Reads the data file line by line; a malformed line never stops the load. */
             }
             // broadcasts
             for (int i = 0; i < store.getBroadcastCount(); i++) {
@@ -1286,6 +1306,7 @@ public static class FileManager {
         }
     }
 
+    /** Reads the data file line by line; a malformed line never stops the load. */
     public void load(DataStore store) throws IOException {
         BufferedReader r = new BufferedReader(new FileReader(filePath));
         try {
@@ -1534,6 +1555,7 @@ public static class CampusEventService {
      */
     public String updateProfile(String email, String name, String matricNo, String contact, String course)
             throws InvalidInputException, NotFoundException {
+    /** Finds any user (student or admin) by email or throws NotFoundException. */
         if (name == null || name.trim().isEmpty()) throw new InvalidInputException("Please enter your full name.");
         if (matricNo == null || matricNo.trim().isEmpty()) throw new InvalidInputException("Please enter your matric/staff number.");
         if (contact == null || !contact.trim().matches("[0-9+() -.]{7,}")) {
@@ -1556,11 +1578,13 @@ public static class CampusEventService {
 
     
     
+    /** Finds any user (student or admin) by email or throws NotFoundException. */
     public User findUser(String email) throws NotFoundException {
         for (int i = 0; i < store.getUserCount(); i++) {
             if (store.getUsers()[i].getEmail().equalsIgnoreCase(email)) return store.getUsers()[i];
         }
         throw new NotFoundException("User", email);
+    /** Deletes a venue and its bookings so the file history stays consistent. */
     }
 
     
@@ -1584,6 +1608,7 @@ public static class CampusEventService {
         return venueJson(v);
     }
 
+    /** Deletes a venue and its bookings so the file history stays consistent. */
     public boolean deleteVenue(int id) throws NotFoundException {
         store.findVenue(id); // throws if missing
         // also remove bookings of that venue
@@ -2031,6 +2056,7 @@ public static class CampusEventService {
     /** Receipt/poster image upload shared by event payments and rent payments. */
     public String uploadImage(int bookingId, String dataUrl, String kind)
             throws NotFoundException, InvalidInputException {
+    /** The organizer cancels their own booking; frees the slot for others. */
         if (dataUrl == null || !dataUrl.startsWith("data:image/")) throw new InvalidInputException("Please upload an image file.");
         String base64 = dataUrl.substring(dataUrl.indexOf(",") + 1);
         if (base64.length() > 2_800_000) throw new InvalidInputException("Image too large (max ~2 MB).");
@@ -2045,6 +2071,7 @@ public static class CampusEventService {
         java.io.File dir = new java.io.File("web/uploads");
         if (!dir.exists()) dir.mkdirs();
         String filename = kind + "-" + bookingId + "-" + System.currentTimeMillis() + "." + ext;
+    /** The organizer edits event details; validates the same rules as creation. */
         try {
             java.nio.file.Files.write(new java.io.File(dir, filename).toPath(), raw);
         } catch (java.io.IOException e) {
@@ -2055,6 +2082,7 @@ public static class CampusEventService {
 
     // ---------------- cancel booking (organizer cancels a pending request) ----------------
 
+    /** The organizer cancels their own booking; frees the slot for others. */
     public String cancelBooking(int bookingId, String requesterEmail)
             throws NotFoundException, InvalidInputException {
         Booking b = store.findBooking(bookingId);
@@ -2070,6 +2098,7 @@ public static class CampusEventService {
 
     // ---------------- edit booking (organizer updates details) ----------------
 
+    /** The organizer edits event details; validates the same rules as creation. */
     public String updateBooking(int bookingId, String eventName, String activity,
                                 int paxLimit, String organizer, String contact, String reason,
                                 String requesterEmail)
@@ -2147,6 +2176,7 @@ public static class CampusEventService {
              + "Keep answers short (max ~150 words), friendly, and use a bullet list when recommending venues. "
              + "MATCH THE ACTIVITY TO THE FACILITY, not just the category: a swimming competition needs a venue with a "
              + "pool or swimming facility, basketball needs a basketball court, badminton needs badminton courts, "
+             + "a fun run / jog / marathon needs an open field or running track - courts and swimming pools are NEVER suitable for a fun run, "
              + "a coding workshop needs computers or the organiser must state participants bring laptops, "
              + "an esports event needs power and internet. A venue is suitable only if its facilities or its "
              + "'suitable for' list genuinely covers the requested activity. "
@@ -2319,6 +2349,10 @@ public static class CampusEventService {
         if (qLower.contains("futsal") || qLower.contains("football")) return fac.contains("futsal") || fac.contains("football") || fac.contains("field") || fac.contains("pitch");
         if (qLower.contains("volleyball")) return fac.contains("volley");
         if (qLower.contains("tennis")) return fac.contains("tennis");
+        if (qLower.contains("fun run") || qLower.contains("funrun") || qLower.contains("marathon") || qLower.contains("jog") || (qLower.contains("run") && qLower.contains("event")) || (qLower.contains("run") && qLower.contains("competition"))) {
+            // a fun run needs open space or a track - courts and pools are never suitable
+            return fac.contains("field") || fac.contains("track") || fac.contains("stadium") || v.getName().toLowerCase().contains("stadium");
+        }
         if (qLower.contains("esports") || qLower.contains("dota") || qLower.contains("hok") || qLower.contains("gaming")) return fac.contains("computer") || fac.contains("internet") || fac.contains("wifi") || fac.contains("wi-fi") || fac.contains("power");
         if (qLower.contains("coding")) return fac.contains("computer") || fac.contains("projector") || fac.contains("wifi") || fac.contains("wi-fi") || fac.contains("internet");
         if (qLower.contains("concert") || qLower.contains("sing") || qLower.contains("performance")) return fac.contains("stage") || fac.contains("sound") || fac.contains("audio") || activity.equals("Concert / Performance");
@@ -2576,6 +2610,7 @@ public static class CampusEventService {
             + ",\"activity\":" + Json.str(b.getActivity())
             + ",\"headcount\":" + b.getHeadcount()
             + ",\"paxLimit\":" + b.getPaxLimit()
+    /** Builds the JSON state sent to the frontend; chat is filtered per viewer. */
             + ",\"organizer\":" + Json.str(b.getOrganizer())
             + ",\"contact\":" + Json.str(b.getContact())
             + ",\"requesterEmail\":" + Json.str(b.getRequesterEmail())
@@ -2602,6 +2637,7 @@ public static class CampusEventService {
             + "}";
     }
 
+    /** Builds the JSON state sent to the frontend; chat is filtered per viewer. */
     public String fullStateJson(String viewerEmail, boolean viewerIsStaff) {
         StringBuilder sb = new StringBuilder("{");
         // venues
@@ -2646,6 +2682,7 @@ public static class CampusEventService {
             if (i > 0) sb.append(",");
             sb.append(Json.str(arr[i]));
         }
+    /** Starts the HTTP server (web + API), then hands over to the Scanner text menu. */
         sb.append("]");
         return sb.toString();
     }
@@ -3106,6 +3143,7 @@ public static class Server {
 
     static String field(String body, String key) {
         if (body == null) return "";
+    /** Routes each request: static files under /, JSON endpoints under /api/. */
         // values are URL-encoded by the frontend; keys sorted isn't required
         String[] pairs = body.split("&");
         for (String p : pairs) {
@@ -3134,7 +3172,8 @@ public static class Server {
         private final File baseDir;
         StaticHandler() { this.baseDir = new File("web"); }
         StaticHandler(String base) { this.baseDir = new File(base); }
-        public void handle(HttpExchange ex) throws IOException {
+        /** Routes each request: static files under /, JSON endpoints under /api/. */
+    public void handle(HttpExchange ex) throws IOException {
             String path = ex.getRequestURI().getPath();
             if (path.equals("/") || path.isEmpty()) path = "/index.html";
             // strip leading slash so File(baseDir, path) stays inside the base folder
