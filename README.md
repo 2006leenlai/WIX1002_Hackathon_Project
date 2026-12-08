@@ -23,10 +23,23 @@ Then open http://localhost:8080
   1. Get a free key at https://aistudio.google.com/apikey
   2. Create a file named `config.txt` in this folder with ONE line:
      `GEMINI_API_KEY=your-key-here`
-  3. The AIHelper class reads the key from config.txt at startup.
-     Without it (or without internet), the app catches AIServiceException
-     and shows a fallback message - everything else keeps working.
-  4. Every AI reply shown to a user is logged to `ai_log.txt`.
+     (the file is git-ignored; on Render the key is set as the
+      GEMINI_API_KEY environment variable instead - never commit it)
+  3. The AIHelper class reads the key from the environment variable first,
+     then config.txt. Without a key or internet the app catches
+     AIServiceException and uses the rule-based fallback - everything
+     else keeps working.
+  4. Every AI reply shown to a user is logged to `ai_log.txt` with a
+     [SOURCE: ...] tag (Gemini / rule-based fallback / rejected AI answer).
+  5. To test the AI fallback: rename config.txt temporarily and ask the
+     chatbot a venue question - answers still appear, tagged as rule-based.
+
+## Testing the AI quickly
+- Compile and run: `javac -d bin CampusEvent.java` then `java -cp bin CampusEvent`
+- Open http://localhost:8080 and ask the chatbot e.g.
+  "where can I hold a workshop for 35 students?"
+- Expected: venue recommendations validated against the real venue records;
+  a capacity check (a 120-person swimming event suggests split sessions).
 
 ## Deploy to Render.com (permanent public website)
 1. Push this repo to GitHub

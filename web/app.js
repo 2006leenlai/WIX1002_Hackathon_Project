@@ -451,6 +451,8 @@ function toggleSignupMode(){
   $("signupFields").style.display = toSignup ? "block" : "none";
   $("signupCourseLabel").style.display = (toSignup && loginMode === "student") ? "block" : "none";
   $("signupCourse").style.display = (toSignup && loginMode === "student") ? "block" : "none";
+  $("signupConfirmLabel").style.display = toSignup ? "block" : "none";
+  $("signupConfirm").style.display = toSignup ? "block" : "none";
   $("switchModeHint").innerHTML = toSignup
     ? 'Already have an account? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Log in</a>'
     : 'New here? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Sign up</a> to create your profile.';
@@ -468,8 +470,11 @@ async function login(){
     if (!name) { toast("Please enter your full name."); return; }
     if (!matricNo) { toast(loginMode === "staff" ? "Please enter your staff number." : "Please enter your matric number."); return; }
     if (!contact) { toast("Please enter your contact number."); return; }
+    const pw = $("loginPassword").value;
+    if (!pw || pw.length < 4) { toast("Password must be at least 4 characters."); return; }
+    if (pw !== $("signupConfirm").value) { toast("Passwords do not match."); return; }
     try {
-      const u = await api("/api/signup", { email, name, course, matricNo, contact });
+      const u = await api("/api/signup", { email, name, course, matricNo, contact, password: pw });
       session = { email: u.email, name: u.name, role: u.role, course: u.course };
       localStorage.setItem("um_session", JSON.stringify(session));
       notifyUser("👋 Welcome, " + u.name + "! Your account is created.");
@@ -477,15 +482,32 @@ async function login(){
       toast("Account created for " + u.email);
     } catch (e) { toast(e.message); }
   } else {
+    const pw = $("loginPassword").value;
+    if (!pw) { toast("Please enter your password."); return; }
     try {
-      const u = await api("/api/login", { email });
-      session = { email: u.email, name: u.name, role: u.role, course: u.course };
-      localStorage.setItem("um_session", JSON.stringify(session));
-      // no notification on login — the greeting lives on the Discover page card
-      renderSession(); renderProfileChip(); renderDiscover();
-      toast("Logged in as " + u.email);
+      const u = await api("/api/login", { email, password: pw });
+      if (u.needsPassword) {
+        // legacy account: set the password once, then continue automatically
+        const newPw = prompt("Welcome " + u.name + "! This account does not have a password yet.\nChoose a password (at least 4 characters):");
+        if (!newPw || newPw.length < 4) { toast("Password not set - it must be at least 4 characters."); return; }
+        const confirm2 = prompt("Repeat the same password to confirm:");
+        if (newPw !== confirm2) { toast("Passwords did not match - please log in again."); return; }
+        const saved = await api("/api/set-password", { email, password: newPw });
+        finishLogin(saved);
+        toast("Password saved. You are logged in as " + saved.email);
+        return;
+      }
+      finishLogin(u);
     } catch (e) { toast(e.message); }
   }
+}
+
+function finishLogin(u){
+  session = { email: u.email, name: u.name, role: u.role, course: u.course };
+  localStorage.setItem("um_session", JSON.stringify(session));
+  $("loginPassword").value = ""; $("signupConfirm").value = "";
+  // no notification on login — the greeting lives on the Discover page card
+  renderSession(); renderProfileChip(); renderDiscover();
 }
 function logout(){
   session = null;
@@ -607,6 +629,14 @@ async function openProfileModal(){
     <input id="pfCourse" value="${session.course || ""}">` : ""}
     <div id="pfMsg" class="hint" style="margin-top:6px"></div>
     <button class="btn" onclick="saveProfile()">💾 Save Profile</button>
+    <hr style="margin:16px 0; border:none; border-top:1px solid var(--gray-200)">
+    <label>Current password</label>
+    <input id="pfOldPw" type="password" placeholder="Your current password">
+    <label>New password</label>
+    <input id="pfNewPw" type="password" placeholder="At least 4 characters">
+    <label>Confirm new password</label>
+    <input id="pfNewPw2" type="password" placeholder="Repeat the new password">
+    <button class="btn secondary" style="margin-top:10px" onclick="changePassword()">🔑 Change Password</button>
     <button class="btn secondary" onclick="logout(); closeModal()">Logout</button>
     <button class="btn secondary" onclick="closeModal()">Close</button>
   `);
@@ -636,6 +666,21 @@ async function saveProfile(){
     renderProfileChip();
     $("pfMsg").textContent = "✅ Profile saved — it will load automatically next time you log in.";
     toast("Profile updated and saved.");
+  } catch (e) { $("pfMsg").textContent = "⚠️ " + e.message; }
+}
+
+async function changePassword(){
+  const oldPw = $("pfOldPw").value;
+  const newPw = $("pfNewPw").value;
+  const newPw2 = $("pfNewPw2").value;
+  if (!oldPw) { toast("Please enter your current password."); return; }
+  if (!newPw || newPw.length < 4) { toast("New password must be at least 4 characters."); return; }
+  if (newPw !== newPw2) { toast("New passwords do not match."); return; }
+  try {
+    await api("/api/change-password", { email: session.email, oldPassword: oldPw, newPassword: newPw });
+    $("pfOldPw").value = ""; $("pfNewPw").value = ""; $("pfNewPw2").value = "";
+    $("pfMsg").textContent = "✅ Password changed — use the new password next time you log in.";
+    toast("Password changed successfully.");
   } catch (e) { $("pfMsg").textContent = "⚠️ " + e.message; }
 }
 

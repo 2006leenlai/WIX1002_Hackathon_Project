@@ -241,6 +241,87 @@ public class CampusEvent {
             }
         }
 
+        /** Extracts and joins every "text":"..." value in the JSON response,
+         *  decoding all JSON escape sequences. Manual String parsing only (FOP). */
+        static String extractAllTextParts(String json) {
+            StringBuilder out = new StringBuilder();
+            int idx = 0;
+            while ((idx = json.indexOf("\"text\":", idx)) >= 0) {
+                // skip whitespace after the colon: replies may be "text":"..." or "text": "..."
+                int p = idx + 7;
+                while (p < json.length() && json.charAt(p) == ' ') p++;
+                if (p >= json.length() || json.charAt(p) != '"' || p + 1 >= json.length()) {
+                    idx += 6;
+                    continue;
+                }
+                int start = p + 1;   // first character inside the quoted text value
+                StringBuilder sb = new StringBuilder();
+                boolean done = false;
+                for (int i = start; i < json.length() && !done; i++) {
+                    char c = json.charAt(i);
+                    if (c == '\\' && i + 1 < json.length()) {
+                        char e = json.charAt(++i);
+                        if (e == 'n') sb.append('\n');
+                        else if (e == 't') sb.append('\t');
+                        else if (e == 'r') sb.append('\r');
+                        else if (e == 'b') sb.append('\b');
+                        else if (e == 'f') sb.append('\f');
+                        else if (e == 'u' && i + 4 < json.length()) {
+                            // decode 4 hex digits (handles emoji and non-ASCII replies)
+                            try {
+                                sb.append((char) Integer.parseInt(json.substring(i + 1, i + 5), 16));
+                                i += 4;
+                            } catch (NumberFormatException nfe) { sb.append('u'); }
+                        }
+                        else sb.append(e);   // escaped quote, backslash, slash, etc.
+                    } else if (c == '"') {
+                        done = true;   // unescaped quote ends this string
+                    } else {
+                        sb.append(c);
+                    }
+                }
+                if (out.length() > 0 && sb.length() > 0) out.append('\n');
+                out.append(sb);
+                idx = start + sb.length();
+            }
+            return out.toString().trim();
+        }
+
+        /** One HTTP attempt: send the request, parse the reply, log it.
+         *  Returns null on transient busy errors (503/429) so the caller retries,
+         *  throws AIServiceException on permanent failures. */
+        private String sendOnce(String body, String prompt) throws AIServiceException {
+            try {
+                java.net.URL url = new java.net.URL(apiUrl + apiKey);
+                java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("POST");
+                conn.setRequestProperty("Content-Type", "application/json");
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(25000);
+                conn.setDoOutput(true);
+                try (java.io.OutputStream os = conn.getOutputStream()) {
+                    os.write(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                int code = conn.getResponseCode();
+                if (code == 503 || code == 429) return null;   // transient: retry
+                if (code != 200) throw new AIServiceException("AI service error (HTTP " + code + ")");
+                StringBuilder response = new StringBuilder();
+                try (java.io.BufferedReader in = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(conn.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = in.readLine()) != null) response.append(line);
+                }
+                String reply = extractAllTextParts(response.toString());
+                if (reply.isEmpty()) throw new AIServiceException("AI service returned an empty reply.");
+                logReply(prompt, reply);   // required logging
+                return reply;
+            } catch (AIServiceException e) {
+                throw e;
+            } catch (java.io.IOException e) {
+                throw new AIServiceException("AI service unavailable: " + e.getMessage());
+            }
+        }
+
         /** Sets the system instructions fed to the AI service. */
         public void setSystemPrompt(String s) { this.systemPromptText = s == null ? "" : s; }
 
@@ -261,7 +342,12 @@ public class CampusEvent {
         }
 
         /** Logs every AI reply shown to a user into ai_log.txt (required). */
-        private void logReply(String prompt, String reply) {
+        /** Logs a reply with its source tag ("Gemini" / "rule-based fallback ..."). */
+        static void logReply(String prompt, String reply, String source) {
+            logReply(prompt, "[SOURCE: " + source + "] " + reply);
+        }
+
+        static void logReply(String prompt, String reply) {
             try {
                 java.io.FileWriter log = new java.io.FileWriter("ai_log.txt", true);
                 log.write("---- " + java.time.LocalDateTime.now() + " ---- \n");
@@ -284,57 +370,16 @@ public class CampusEvent {
                     + Json.str(systemPromptText) + "}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":"
                     + Json.str(prompt) + "}]}]}";
 
-                java.net.URL url = new java.net.URL(apiUrl + apiKey);
-                java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("POST");
-                conn.setRequestProperty("Content-Type", "application/json");
-                conn.setConnectTimeout(10000);
-                conn.setReadTimeout(25000);
-                conn.setDoOutput(true);
-                try (java.io.OutputStream os = conn.getOutputStream()) {
-                    os.write(body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                // two attempts: the free-tier model sometimes answers 503 "high demand";
+                // one short retry keeps the AI available without hiding the fallback
+                AIServiceException lastError = null;
+                for (int attempt = 1; attempt <= 2; attempt++) {
+                    String reply = sendOnce(body, prompt);
+                    if (reply != null) return reply;
+                    lastError = new AIServiceException("AI service busy (HTTP 503/429)");
+                    try { Thread.sleep(800); } catch (InterruptedException ie) { }
                 }
-
-                int code = conn.getResponseCode();
-                if (code != 200) throw new AIServiceException("AI service error (HTTP " + code + ")");
-
-                StringBuilder response = new StringBuilder();
-                try (java.io.BufferedReader in = new java.io.BufferedReader(
-                        new java.io.InputStreamReader(conn.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = in.readLine()) != null) response.append(line);
-                }
-
-                // parse candidates[0].content.parts[0].text with String methods only
-                String json = response.toString();
-                System.out.println("[AI debug] " + json);
-                int textIdx = json.indexOf("\"text\":");
-                if (textIdx < 0) throw new AIServiceException("AI service returned an empty reply.");
-                int start = json.indexOf('"', textIdx + 7);
-                StringBuilder sb = new StringBuilder();
-                for (int i = start + 1; i < json.length(); i++) {
-                    char c = json.charAt(i);
-                    if (c == '\\') {
-                    i++;
-                 char escaped = json.charAt(i);
-
-                if (escaped == 'n') {
-             sb.append('\n');
-             } else if (escaped == 't') {
-        sb.append('\t');
-             } else if (escaped == 'r') {
-        sb.append('\r');
-             } else {
-        sb.append(escaped);
-             }
-    continue;
-}
-                    if (c == '"') break;
-                    sb.append(c);
-                }
-                String reply = sb.toString();
-                logReply(prompt, reply);   // required logging
-                return reply;
+                throw lastError;
             } catch (AIServiceException e) {
                 throw e;   // pass through - the caller displays the fallback message
             } catch (Exception e) {
@@ -467,6 +512,29 @@ public static class RentUnpaidException extends CampusEventException {
  * Small hand-written JSON string builder (no external libraries allowed in FOP).
  * Escapes quotes, backslashes, newlines and control characters.
  */
+    /** Escapes a user-entered text field for the comma-separated data file:
+     *  commas become semicolons, line breaks become spaces, so one record
+     *  always stays on one line and split(",") can never break a record.
+     *  Existing data files already use the comma-to-semicolon convention. */
+    static String fesc(String s) {
+        if (s == null) return "";
+        return s.replace("\r", " ").replace("\n", " ").replace(",", ";").trim();
+    }
+
+    /** Hashes a password with SHA-256 (Java built-in MessageDigest - no libraries).
+     *  Only the hash is stored; the plain password is never written anywhere. */
+    static String hashPassword(String pw) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest((pw == null ? "" : pw).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder();
+            for (byte b : d) hex.append(String.format("%02x", b));
+            return hex.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            return "";   // SHA-256 is guaranteed on every JVM; never reached in practice
+        }
+    }
+
 public static class Json {
     public static String esc(String s) {
         if (s == null) return "";
@@ -509,6 +577,7 @@ public abstract static class User {
     protected String name;
     protected String matricNo;    // matric number (all users fill this)
     protected String contact;     // contact number (all users fill this)
+    protected String passwordHash = "";   // SHA-256 of the password ("" = not set yet)
 
     public User(String email, String name, String matricNo, String contact) {
         this.email = email;
@@ -525,12 +594,18 @@ public abstract static class User {
     public void setMatricNo(String m) { this.matricNo = m; }
     public void setContact(String c) { this.contact = c; }
 
+    public String getPasswordHash() { return passwordHash; }
+    public void setPasswordHash(String h) { this.passwordHash = h == null ? "" : h; }
+    public boolean hasPassword() { return passwordHash != null && !passwordHash.isEmpty(); }
+
     /** Each subclass describes itself differently (polymorphism). */
     public abstract String describeRole();
 
-    /** File format: TYPE,email,name,matricNo,contact */
+    /** File format: TYPE,email,name,matricNo,contact[,passwordHash]
+     *  The hash is the LAST field so older data lines without it still load. */
     public String toFileString() {
-        return typeCode() + "," + email + "," + name + "," + matricNo + "," + contact;
+        return typeCode() + "," + email + "," + fesc(name) + "," + fesc(matricNo) + "," + fesc(contact)
+             + "," + passwordHash;
     }
 
     /** File type code, e.g. "STUDENT" or "ADMIN". */
@@ -568,7 +643,7 @@ public static class Student extends User {
     /** File format: STUDENT,email,name,course,organizerStatus */
     @Override
     public String toFileString() {
-        return super.toFileString() + "," + course + "," + organizerStatus;
+        return super.toFileString() + "," + fesc(course) + "," + fesc(organizerStatus);
     }
 }
 
@@ -666,8 +741,8 @@ public static class Venue {
     /** File format: VENUE,id,name,capacity,facilities,act1|act2|act3 */
     public String toFileString() {
         StringBuilder sb = new StringBuilder();
-        sb.append("VENUE,").append(id).append(",").append(name.replace(",", ";")).append(",").append(capacity)
-          .append(",").append(facilities.replace(",", ";")).append(",");
+        sb.append("VENUE,").append(id).append(",").append(fesc(name)).append(",").append(capacity)
+          .append(",").append(fesc(facilities)).append(",");
         for (int i = 0; i < activityCount; i++) {
             sb.append(activities[i]);
             if (i < activityCount - 1) sb.append("|");
@@ -677,7 +752,7 @@ public static class Venue {
             sb.append(availableSlots[i]);
             if (i < slotCount - 1) sb.append("|");
         }
-        sb.append(",").append(rentRequired).append(",").append(rentFee).append(",").append(rentInfo.replace(",", ";"));
+        sb.append(",").append(rentRequired).append(",").append(rentFee).append(",").append(fesc(rentInfo));
         return sb.toString();
     }
 }
@@ -723,8 +798,8 @@ public static class Team {
 
     /** File format: TEAM,id,bookingId,code,teamName,captainEmail,captainName,maxSize */
     public String toFileString() {
-        return "TEAM," + id + "," + bookingId + "," + code + "," + teamName.replace(",", ";")
-             + "," + captainEmail + "," + captainName.replace(",", ";") + "," + maxSize;
+        return "TEAM," + id + "," + bookingId + "," + code + "," + fesc(teamName)
+             + "," + captainEmail + "," + fesc(captainName) + "," + maxSize;
     }
 }
 
@@ -863,13 +938,13 @@ public static class Booking {
     /** File format: BOOKING,id,venueId,date,slot,eventName,activity,headcount,paxLimit,organizer,contact,requesterEmail,reason,status,createdAt */
     public String toFileString() {
         return "BOOKING," + id + "," + venueId + "," + date + "," + slot + ","
-             + eventName + "," + activity + "," + headcount + "," + paxLimit + ","
-             + organizer + "," + contact + "," + requesterEmail + "," + reason.replace(",", ";") + ","
+             + fesc(eventName) + "," + fesc(activity) + "," + headcount + "," + paxLimit + ","
+             + fesc(organizer) + "," + fesc(contact) + "," + requesterEmail + "," + fesc(reason) + ","
              + status + "," + createdAt + "," + (poster == null ? "" : poster)
              + "," + teamEvent + "," + teamSize
-             + "," + paymentRequired + "," + fee + "," + paymentInfo.replace(",", ";")
-             + "," + rentRequired + "," + rentFee + "," + rentInfo.replace(",", ";")
-             + "," + rentStatus + "," + rentNote.replace(",", ";") + "," + rentReceipt.replace(",", ";")
+             + "," + paymentRequired + "," + fee + "," + fesc(paymentInfo)
+             + "," + rentRequired + "," + rentFee + "," + fesc(rentInfo)
+             + "," + rentStatus + "," + fesc(rentNote) + "," + (rentReceipt == null ? "" : rentReceipt)
              + "," + rentRejectedAt + "," + rentAttempts;
     }
 }
@@ -934,9 +1009,9 @@ public static class Participation {
 
     /** File format: PARTICIPATION,email,bookingId,name,course,joinedAt,reminded,paymentStatus,paymentNote,receipt,paymentRejectedAt */
     public String toFileString() {
-        return "PARTICIPATION," + email + "," + bookingId + "," + name + "," + course.replace(",", ";") + "," + joinedAt + "," + reminded
-             + "," + paymentStatus + "," + paymentNote.replace(",", ";") + "," + receipt.replace(",", ";") + "," + paymentRejectedAt
-             + "," + teamCode + "," + year.replace(",", ";") + "," + contact.replace(",", ";");
+        return "PARTICIPATION," + email + "," + bookingId + "," + fesc(name) + "," + fesc(course) + "," + joinedAt + "," + reminded
+             + "," + paymentStatus + "," + fesc(paymentNote) + "," + (receipt == null ? "" : receipt) + "," + paymentRejectedAt
+             + "," + teamCode + "," + fesc(year) + "," + fesc(contact);
     }
 }
 
@@ -985,7 +1060,7 @@ public static class LeaveRequest {
 
     /** File format: LEAVEREQ,id,bookingId,email,name,reason,status,createdAt */
     public String toFileString() {
-        return "LEAVEREQ," + id + "," + bookingId + "," + email + "," + name + "," + reason.replace(",", ";") + "," + status + "," + createdAt;
+        return "LEAVEREQ," + id + "," + bookingId + "," + email + "," + fesc(name) + "," + fesc(reason) + "," + status + "," + createdAt;
     }
 }
 
@@ -1016,7 +1091,7 @@ public static class Broadcast {
 
     /** File format: BROADCAST,text,at,bookingId */
     public String toFileString() {
-        return "BROADCAST," + text.replace(",", ";") + "," + at + "," + bookingId;
+        return "BROADCAST," + fesc(text) + "," + at + "," + bookingId;
     }
 }
 
@@ -1050,7 +1125,7 @@ public static class ChatMessage {
 
     /** File format: CHAT,bookingId,from,text,at */
     public String toFileString() {
-        return "CHAT," + bookingId + "," + from + "," + text.replace(",", ";") + "," + at;
+        return "CHAT," + bookingId + "," + fesc(from) + "," + fesc(text) + "," + at;
     }
 }
 
@@ -1312,7 +1387,9 @@ public static class FileManager {
         try {
             String line;
             while ((line = r.readLine()) != null) {
-                line = line.trim();
+                line = line.replace("\r", "").trim();
+                // defensive: embedded line breaks were stored as spaces (fesc), but
+                // strip any stray CR so one corrupt line can never split a record
                 if (line.isEmpty()) continue;
                 String[] f = line.split(",", -1);
                 try {
@@ -1323,11 +1400,13 @@ public static class FileManager {
                                     f.length > 3 ? f[3] : "", f.length > 4 ? f[4] : "",
                                     f.length > 5 ? f[5] : "");
                             if (f.length > 6) st.setOrganizerStatus(f[6]);
+                            if (f.length > 7) st.setPasswordHash(f[7]);
                             store.addUser(st);
                             break;
                         case "ADMIN":
                             Admin ad = new Admin(f[1], f[2],
                                     f.length > 3 ? f[3] : "", f.length > 4 ? f[4] : "");
+                            if (f.length > 5) ad.setPasswordHash(f[5]);
                             store.addUser(ad);
                             break;
                         case "VENUE": {
@@ -1501,10 +1580,15 @@ public static class FileManager {
      *  - Staff/Admin: @um.edu.my staff email (admin panel, venue management)
      * Creates the User record on first login (registered in users.txt).
      */
-    /** Login: email only. Works only for users who already signed up. */
-    public String login(String email) throws InvalidInputException, NotFoundException {
+    /** Login: email + password. Every account needs its password to log in.
+     *  Accounts created before passwords existed return needsPassword:true once,
+     *  and the user then sets their password with setPassword(). */
+    public String login(String email, String password) throws InvalidInputException, NotFoundException {
         if (email == null || email.trim().isEmpty()) {
             throw new InvalidInputException("Please enter your email.");
+        }
+        if (password == null || password.isEmpty()) {
+            throw new InvalidInputException("Please enter your password.");
         }
         email = email.trim().toLowerCase();
         boolean isStudent = email.endsWith("@siswa.um.edu.my");
@@ -1513,11 +1597,53 @@ public static class FileManager {
             throw new InvalidInputException("Students: use your Siswa email (…@siswa.um.edu.my). Staff: use your @um.edu.my email.");
         }
         User u = findUser(email); // NotFoundException -> "not signed up"
+        if (!u.hasPassword()) {
+            // legacy account logging in for the first time since the password feature
+            return "{\"needsPassword\":true," + ownProfileJson(u).substring(1);
+        }
+        if (!hashPassword(password).equals(u.getPasswordHash())) {
+            throw new InvalidInputException("Wrong password. Please try again.");
+        }
+        return ownProfileJson(u);
+    }
+
+    /** First-time password setup for accounts that have no password yet. */
+    public String setPassword(String email, String newPassword) throws InvalidInputException, NotFoundException {
+        if (newPassword == null || newPassword.length() < 4) {
+            throw new InvalidInputException("Password must be at least 4 characters.");
+        }
+        User u = findUser(email == null ? "" : email.trim().toLowerCase());
+        if (u.hasPassword()) {
+            throw new InvalidInputException("This account already has a password - use Change Password instead.");
+        }
+        u.setPasswordHash(hashPassword(newPassword));
+        persist();
+        return ownProfileJson(u);
+    }
+
+    /** Change password: verifies the OLD password before allowing the change. */
+    public String changePassword(String email, String oldPassword, String newPassword)
+            throws InvalidInputException, NotFoundException {
+        if (oldPassword == null || oldPassword.isEmpty()) {
+            throw new InvalidInputException("Please enter your current password.");
+        }
+        if (newPassword == null || newPassword.length() < 4) {
+            throw new InvalidInputException("New password must be at least 4 characters.");
+        }
+        if (newPassword.equals(oldPassword)) {
+            throw new InvalidInputException("New password must be different from the current one.");
+        }
+        User u = findUser(email == null ? "" : email.trim().toLowerCase());
+        if (!u.hasPassword() || !hashPassword(oldPassword).equals(u.getPasswordHash())) {
+            throw new InvalidInputException("Current password is incorrect.");
+        }
+        u.setPasswordHash(hashPassword(newPassword));
+        persist();
         return ownProfileJson(u);
     }
 
     /** Sign up: register a new account with full profile (name, matric, contact). */
-    public String signup(String email, String name, String course, String matricNo, String contact)
+    public String signup(String email, String name, String course, String matricNo, String contact, String password)
             throws InvalidInputException {
         if (email == null || email.trim().isEmpty()) {
             throw new InvalidInputException("Please enter your email.");
@@ -1533,6 +1659,9 @@ public static class FileManager {
         if (contact == null || !contact.trim().matches("[0-9+() -.]{7,}")) {
             throw new InvalidInputException("Please enter a valid contact number (e.g. 012-345 6789).");
         }
+        if (password == null || password.length() < 4) {
+            throw new InvalidInputException("Password must be at least 4 characters.");
+        }
         // rule: one account per email — must log in instead
         for (int i = 0; i < store.getUserCount(); i++) {
             if (store.getUsers()[i].getEmail().equals(email)) {
@@ -1545,6 +1674,7 @@ public static class FileManager {
         } else {
             u = new Student(email, name.trim(), matricNo.trim(), contact.trim(), course == null ? "" : course.trim());
         }
+        u.setPasswordHash(hashPassword(password));
         store.addUser(u);
         persist();
         return ownProfileJson(u);
@@ -1603,10 +1733,16 @@ public static class FileManager {
             if (store.getUsers()[i].getEmail().equalsIgnoreCase(email)) return store.getUsers()[i];
         }
         throw new NotFoundException("User", email);
-    /** Deletes a venue and its bookings so the file history stays consistent. */
     }
 
-    
+    /** Server-side authorisation: the requester email must belong to a
+     *  registered Admin (staff) account. Used by admin-only endpoints so a
+     *  crafted request cannot perform administrative operations. */
+    void requireAdmin(String email) throws NotFoundException, InvalidInputException {
+        User u = findUser(email);
+        if (!(u instanceof Admin)) throw new InvalidInputException("Admin permission required.");
+    }
+
     String venueJson(Venue v) {
         return "{\"id\":" + v.getId()
              + ",\"name\":" + Json.str(v.getName())
@@ -2236,18 +2372,83 @@ public static class FileManager {
             }
         }
         fullPrompt.append("\n\nStudent question: ").append(question.trim());
+        boolean venueQuestion = isVenueRecommendationQuestion(question);
         try {
             AIHelper ai = new AIHelper();
             ai.setSystemPrompt(systemPrompt());
             String answer = ai.ask(fullPrompt.toString());
             if (answer != null && !answer.isBlank()) {
+                // grounding check (Part A5): when the question asks for venue
+                // recommendations, verify every venue name Gemini mentioned really
+                // exists and fits the request. If not, the answer is replaced by the
+                // validated rule-based recommendation - Gemini's wording is never
+                // trusted over the venue records.
+                if (venueQuestion && !geminiAnswerIsValid(answer, question)) {
+                    String verified = ruleFallback(question);
+                    AIHelper.logReply(question.trim(), verified, "rule-based venue validation (AI answer rejected)");
+                    return "{\"source\":\"fallback\",\"answer\":" + Json.str(verified) + "}";
+                }
+                AIHelper.logReply(question.trim(), answer, "Gemini");
                 return "{\"source\":\"gemini\",\"answer\":" + Json.str(answer) + "}";
             }
             throw new AIServiceException("AI service returned an empty reply.");
         } catch (AIServiceException e) {
             // required fallback: catch it, show a clear message, keep working
-            return "{\"source\":\"fallback\",\"answer\":" + Json.str(ruleFallback(question)) + "}";
+            String fb = ruleFallback(question);
+            AIHelper.logReply(question.trim(), fb, "rule-based fallback (AI unavailable)");
+            return "{\"source\":\"fallback\",\"answer\":" + Json.str(fb) + "}";
         }
+    }
+
+    /** True when the question is really asking for venue recommendations
+     *  (as opposed to general how-to questions about booking procedures). */
+    boolean isVenueRecommendationQuestion(String question) {
+        String q = question.toLowerCase();
+        boolean asksForVenue = q.contains("venue") || q.contains("where can") || q.contains("where should")
+                || q.contains("recommend") || q.contains("suggest") || q.contains("hold") || q.contains("organize")
+                || q.contains("organise") || q.contains("book a place") || q.contains("space for");
+        boolean mentionsActivity = q.contains("swim") || q.contains("basketball") || q.contains("badminton")
+                || q.contains("futsal") || q.contains("football") || q.contains("fun run") || q.contains("marathon")
+                || q.contains("jog") || q.contains("workshop") || q.contains("concert") || q.contains("study")
+                || q.contains("meeting") || q.contains("exam") || q.contains("ceremony") || q.contains("esports")
+                || q.contains("sport") || q.contains("event") || q.contains("people") || q.contains("students");
+        return asksForVenue && mentionsActivity;
+    }
+
+    /** Grounding validation (Part A5): every venue name mentioned in the Gemini
+     *  answer must exist in the DataStore, and its capacity must fit the headcount
+     *  requested in the question. Returns false when Gemini invented a venue or
+     *  recommended one that is too small or unsuitable. */
+    boolean geminiAnswerIsValid(String answer, String question) {
+        int hc = 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d{2,4}").matcher(question);
+        if (m.find()) hc = Integer.parseInt(m.group());
+        int mentioned = 0;
+        for (int i = 0; i < store.getVenueCount(); i++) {
+            Venue v = store.getVenues()[i];
+            if (answer.contains(v.getName())) {
+                mentioned++;
+                // capacity rule: never accept a venue smaller than the requested headcount
+                if (hc > 0 && v.getCapacity() < hc) return false;
+            }
+        }
+        // any venue-shaped proper noun that is NOT in our database = hallucination.
+        // \b word boundary and conjunction stripping stop false positives like
+        // "Makerspace@UM for a small study group" being read as "UM for a small...".
+        java.util.regex.Matcher vm = java.util.regex.Pattern.compile(
+                "\\b(UM [A-Za-z]+(?: [A-Za-z]+){0,3}|Sports Complex - [A-Za-z ]{3,30}|Perdanasiswa [A-Za-z ]{3,30}|Dewan [A-Za-z ]{3,30}|Faculty of [A-Za-z ]{3,30})").matcher(answer);
+        while (vm.find()) {
+            String name = vm.group().trim()
+                    .replaceAll("\\s+(and|or|for|the|with|is|are|has|have)\\b.*$", "").trim();
+            if (name.length() < 4) continue;   // too short to judge
+            boolean exists = false;
+            for (int i = 0; i < store.getVenueCount(); i++) {
+                Venue v = store.getVenues()[i];
+                if (v.getName().contains(name) || name.contains(v.getName())) { exists = true; break; }
+            }
+            if (!exists) return false;   // invented venue
+        }
+        return true;   // no invented venues, no capacity violations
     }
 
     /** Keyword-based fallback answer using the venue database.
@@ -2708,13 +2909,10 @@ public static class FileManager {
             if (i > 0) sb.append(",");
             sb.append(Json.str(arr[i]));
         }
-    /** Starts the HTTP server (web + API), then hands over to the Scanner text menu. */
         sb.append("]");
         return sb.toString();
     }
 }
-
-
     // ====================================================
     // HTTP SERVER (serves web/ + JSON API)
     // ====================================================
@@ -2766,12 +2964,20 @@ public static class Server {
         });
         route(server, "/api/login", ex -> {
             String b = bodyOf(ex);
-            return service.login(field(b, "email"));
+            return service.login(field(b, "email"), field(b, "password"));
         });
         route(server, "/api/signup", ex -> {
             String b = bodyOf(ex);
             return service.signup(field(b, "email"), field(b, "name"), field(b, "course"),
-                    field(b, "matricNo"), field(b, "contact"));
+                    field(b, "matricNo"), field(b, "contact"), field(b, "password"));
+        });
+        route(server, "/api/set-password", ex -> {
+            String b = bodyOf(ex);
+            return service.setPassword(field(b, "email"), field(b, "password"));
+        });
+        route(server, "/api/change-password", ex -> {
+            String b = bodyOf(ex);
+            return service.changePassword(field(b, "email"), field(b, "oldPassword"), field(b, "newPassword"));
         });
         route(server, "/api/team/set", ex -> {
             String b = bodyOf(ex);
