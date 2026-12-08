@@ -1940,6 +1940,10 @@ public static class FileManager {
         if (year == null || year.trim().isEmpty()) throw new InvalidInputException("Please enter your year of study.");
         if (contact == null || !contact.trim().matches("[0-9+() -.]{7,}")) throw new InvalidInputException("Please enter a valid contact number (e.g. 012-345 6789).");
         if (store.isParticipating(email, bookingId)) throw new NotParticipatingException(email, "already joined");
+        // rule: the organizer of an event cannot participate in their own event
+        if (b.getRequesterEmail() != null && b.getRequesterEmail().equalsIgnoreCase(email.trim())) {
+            throw new InvalidInputException("You are the organiser of this event - organisers cannot participate in their own event.");
+        }
 
         // team registration: for team events the participant creates a new team
         // (receiving a short code) or joins a friend's team by code

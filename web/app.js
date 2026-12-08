@@ -822,7 +822,10 @@ function renderDiscover(){
         <div class="pax-bar" style="width:${pct}%"></div>
       </div>
       <p class="hint ${full ? 'full-text' : ''}">${full ? "😔 Sorry, we are full!" : `👥 ${going} / ${limit} places taken`}</p>
-      ${session && session.role === "ADMIN" ? "" : `
+      ${session && session.role === "ADMIN" ? "" : session && b.requesterEmail === session.email ? `
+      <div class="dual-btn-row">
+        <button class="btn sm participate-btn" disabled style="opacity:0.7; cursor:default; background:var(--primary-light); color:var(--primary-dark)">⭐ You are the organiser of this event</button>
+      </div>` : `
       <div class="dual-btn-row">
         ${joined
           ? (pendingLeaveFor(b.id)
@@ -840,6 +843,8 @@ function renderDiscover(){
   if (session && session.role !== "ADMIN") {
     $("myEventsCard").style.display = "block";
     const mineAll = bookings.filter(b => isJoined(b.id) && (b.status||"").toLowerCase() === "approved")
+                            // the organizer never counts as an attendee of their own event
+                            .filter(b => b.requesterEmail !== session.email)
                             .sort((a,b) => (a.date + a.slot).localeCompare(b.date + b.slot));
     const mine = mineAll.filter(b => !eventHasPassed(b));
     const minePast = mineAll.filter(b => eventHasPassed(b));
