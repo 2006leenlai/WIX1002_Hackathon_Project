@@ -1326,7 +1326,7 @@ function badgeForPayment(st){
   if (st === "paid") return '<span class="badge approved" style="text-transform:none">Paid</span>';
   if (st === "submitted") return '<span class="badge pending" style="text-transform:none">Awaiting confirm</span>';
   if (st === "rejected") return '<span class="badge rejected" style="text-transform:none">Rejected</span>';
-  return '<span class="badge" style="text-transform:none; background:var(--gray-200); color:var(--gray-700)">Not paid</span>';
+  return '<span class="badge" style="text-transform:none; background:var(--danger-light); color:var(--danger)">Not paid</span>';
 }
 
 /* ---------- calendar ---------- */
@@ -1599,7 +1599,7 @@ function openPaymentTracker(bookingId){
     if (st === "paid") return '<span class="badge approved" style="text-transform:none">✅ Paid</span>';
     if (st === "submitted") return '<span class="badge pending" style="text-transform:none">⏳ Submitted</span>';
     if (st === "rejected") return '<span class="badge" style="text-transform:none; background:var(--danger-light); color:var(--danger)">❌ Rejected</span>';
-    return '<span class="badge" style="text-transform:none; background:var(--gray-200); color:var(--gray-700)">Not paid</span>';
+    return '<span class="badge" style="text-transform:none; background:var(--danger-light); color:var(--danger)">Not paid</span>';
   };
   const partRow = (p, teamCodeCol) => `<tr>
     <td>${p.name}<br><small style="color:var(--gray-500)">${p.email}</small>
@@ -1742,8 +1742,8 @@ async function renderAdmin(){
     if (st === "paid") return `${fee}<span class="badge approved" style="text-transform:none">✅ Fee paid</span>${receipt ? "<br>" + receipt : ""}`;
     if (st === "rejected") return `${fee}<span class="badge" style="text-transform:none; background:var(--danger-light); color:var(--danger)">❌ Rejected</span><br><small style="color:var(--danger)">${rentDeadlineText(b)}</small><br><small style="color:var(--gray-500)">Renter may re-upload once</small>${receipt ? "<br>" + receipt : ""}`;
     if (st === "submitted") return `${fee}${ref}${receipt ? receipt + "<br>" : ""}<span class="badge pending" style="text-transform:none">⏳ Submitted</span>`;
-    // not paid yet
-    return `${fee}<span class="badge" style="text-transform:none; background:var(--warning-light); color:var(--warning)">💰 Not paid</span>`;
+    // not paid yet - red so it alerts the user immediately
+    return `${fee}<span class="badge" style="text-transform:none; background:var(--danger-light); color:var(--danger)">💰 Not paid</span>`;
   };
 
   const row = b => {
