@@ -1,0 +1,4 @@
+GEMINI_API_KEY=your-key-here
+Get a free key at https://aistudio.google.com/apikey
+Save this file as config.txt (same folder as CampusEvent.java) with your real key.
+On cloud hosting (Render) set the GEMINI_API_KEY environment variable instead.
