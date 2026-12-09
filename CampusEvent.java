@@ -4159,7 +4159,8 @@ public static class Server {
                     || !booking.getRequesterEmail().equalsIgnoreCase(principal(ex).email)))
                 throw new InvalidInputException("Only the event organizer or an administrator can use this chat.");
             store.addChat(new ChatMessage(bookingId,
-                    principal(ex).email, field(b, "text"), System.currentTimeMillis()));
+                    principal(ex).admin ? "admin" : "student",
+                    field(b, "text"), System.currentTimeMillis()));
             files.save(store);
             return "{\"sent\":true}";
         });
@@ -4369,7 +4370,7 @@ public static class Server {
     private static void verifyBodyIdentity(HttpExchange ex, String body) throws ApiSecurityException {
         AuthPrincipal current = (AuthPrincipal) ex.getAttribute("campusevent.principal");
         if (current == null) return;
-        for (String key : new String[] {"email", "requesterEmail", "organizerEmail", "adminEmail", "from"}) {
+        for (String key : new String[] {"email", "requesterEmail", "organizerEmail", "adminEmail"}) {
             String supplied = field(body, key);
             if (!supplied.isEmpty() && !supplied.equalsIgnoreCase(current.email))
                 throw new ApiSecurityException(403, "The request identity does not match the authenticated account.");
