@@ -35,18 +35,34 @@ async function api(path, params) {
   const res = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body
+    body,
+    credentials: "same-origin"
   });
   const data = await res.json();
   if (data.error) throw new Error(data.error);   // Java custom exceptions arrive here
   return data;
 }
 async function refreshState() {
-  // viewer identity: the Java backend only includes chats we are allowed to see
-  const email = session ? encodeURIComponent(session.email) : "";
-  const role = session ? encodeURIComponent(session.role || "") : "";
-  const res = await fetch(`/api/state?email=${email}&role=${role}`);
+  if (!session) {
+    venues = [];
+    bookings = [];
+    broadcasts = [];
+    return;
+  }
+  const res = await fetch("/api/state", { credentials: "same-origin" });
   const s = await res.json();
+  if (!res.ok) {
+    if (res.status === 401) {
+      session = null;
+      localStorage.removeItem("um_session");
+      venues = [];
+      bookings = [];
+      broadcasts = [];
+      renderSession();
+      renderProfileChip();
+    }
+    throw new Error(s.error || "Could not load application data.");
+  }
   venues = s.venues;
   bookings = s.bookings;
   broadcasts = s.broadcasts || [];
@@ -132,6 +148,40 @@ async function validatePosterFile(file){
     if (bitmap) bitmap.close();
   }
   return mimeType;
+}
+async function validateReceiptFile(file){
+  if (!file || !file.size) throw new Error("The selected receipt image is empty.");
+  if (file.size > 5 * 1024 * 1024) throw new Error("Receipt image exceeds the 5 MB limit.");
+  const extension = file.name.split(".").pop().toLowerCase();
+  const expectedType = extension === "png" ? "image/png"
+    : (extension === "jpg" || extension === "jpeg") ? "image/jpeg" : "";
+  const suppliedType = (file.type || "").toLowerCase().replace("image/jpg", "image/jpeg");
+  if (!expectedType || (suppliedType && suppliedType !== expectedType)) {
+    throw new Error("Receipts must be valid PNG or JPEG images.");
+  }
+  let bitmap;
+  try {
+    if (typeof createImageBitmap === "function") {
+      bitmap = await createImageBitmap(file);
+      if (!bitmap.width || !bitmap.height) throw new Error("Invalid image dimensions.");
+    } else {
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        await new Promise((resolve, reject) => {
+          const image = new Image();
+          image.onload = resolve;
+          image.onerror = reject;
+          image.src = objectUrl;
+        });
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+  } catch (e) {
+    throw new Error("The selected receipt image is corrupted or unsupported.");
+  } finally {
+    if (bitmap) bitmap.close();
+  }
 }
 
 /* ---------- poster preview in booking form ---------- */
@@ -443,13 +493,17 @@ function renderAuthUI(){
   const contactInput = document.querySelector("#signupContact");
   if (contactInput) contactInput.placeholder = staff ? "e.g. 03-7967 5000" : "e.g. 012-345 6789";
   $("authHint").textContent = $("authBtn").dataset.mode === "signup"
-    ? (staff ? "Create a staff account with your @um.edu.my email and profile details."
+    ? (staff ? "Staff accounts must be created by an administrator."
              : "Create your student account with your @siswa.um.edu.my email and profile details.")
     : (staff ? "Staff review and approve booking requests. Use your @um.edu.my staff email."
              : "Login with the @siswa.um.edu.my email you signed up with.");
 }
 function toggleSignupMode(){
   const btn = $("authBtn");
+  if (loginMode === "staff" && btn.dataset.mode !== "signup") {
+    toast("Staff accounts must be created by an administrator.");
+    return;
+  }
   const toSignup = btn.dataset.mode !== "signup";
   btn.dataset.mode = toSignup ? "signup" : "login";
   btn.textContent = toSignup ? "✅ Create Account" : "🔐 Login";
@@ -459,8 +513,10 @@ function toggleSignupMode(){
   $("signupCourse").style.display = (toSignup && loginMode === "student") ? "block" : "none";
   $("switchModeHint").innerHTML = toSignup
     ? 'Already have an account? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Log in</a>'
-    : 'New here? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Sign up</a> to create your profile. '
-      + '<a href="#" onclick="openForgotPassword(); return false;" style="color:var(--primary)">Forgot password?</a>';
+    : (loginMode === "staff"
+      ? 'Staff accounts are created by an administrator. <a href="#" onclick="openForgotPassword(); return false;" style="color:var(--primary)">Forgot password?</a>'
+      : 'New here? <a href="#" onclick="toggleSignupMode(); return false;" style="color:var(--primary)">Sign up</a> to create your profile. '
+        + '<a href="#" onclick="openForgotPassword(); return false;" style="color:var(--primary)">Forgot password?</a>');
   renderAuthUI();
 }
 async function login(){
@@ -481,6 +537,7 @@ async function login(){
       const u = await api("/api/signup", { email, name, course, matricNo, contact, password: pw });
       session = { email: u.email, name: u.name, role: u.role, course: u.course };
       localStorage.setItem("um_session", JSON.stringify(session));
+      await refreshState();
       notifyUser("👋 Welcome, " + u.name + "! Your account is created.");
       renderSession(); renderProfileChip(); renderDiscover();
       toast("Account created for " + u.email);
@@ -496,12 +553,18 @@ async function login(){
         if (!newPw || newPw.length < 4) { toast("Password not set - it must be at least 4 characters."); return; }
         const confirm2 = prompt("Repeat the same password to confirm:");
         if (newPw !== confirm2) { toast("Passwords did not match - please log in again."); return; }
-        const saved = await api("/api/set-password", { email, password: newPw });
+        const matricNo = prompt("Enter the matric/staff number registered to this account to verify ownership:");
+        if (!matricNo) { toast("Password not set - account ownership could not be verified."); return; }
+        const saved = await api("/api/set-password", { email, matricNo, password: newPw });
         finishLogin(saved);
+        await refreshState();
+        renderDiscover();
         toast("Password saved. You are logged in as " + saved.email);
         return;
       }
       finishLogin(u);
+      await refreshState();
+      renderDiscover();
     } catch (e) { toast(e.message); }
   }
 }
@@ -513,13 +576,25 @@ function finishLogin(u){
   // no notification on login — the greeting lives on the Discover page card
   renderSession(); renderProfileChip(); renderDiscover();
 }
-function logout(){
+async function logout(){
+  let logoutError = null;
+  try {
+    await api("/api/logout", {});
+  } catch (e) {
+    logoutError = e;
+  }
   session = null;
   localStorage.removeItem("um_session");
+  venues = [];
+  bookings = [];
+  broadcasts = [];
   renderSession(); renderProfileChip(); renderDiscover();
   // also drop any open chat panel state so the next visitor starts clean
   const panel = $("chatbotPanel");
   if (panel) panel.classList.remove("open");
+  if (logoutError && !/log in|session/i.test(logoutError.message)) {
+    toast("The server could not confirm logout. Check your connection and try again.");
+  }
 }
 function renderSession(){
   if (session) {
@@ -869,6 +944,10 @@ function renderDiscover(){
             <button class="btn sm success" style="margin-top:6px" onclick="openPaymentSubmit(${b.id})">📨 Upload receipt / submit payment</button>`;
         }
       }
+      if (me && me.hasReceipt) {
+        const receiptUrl = participantReceiptUrl(b.id, session.email);
+        paymentLine += `<p class="hint"><img src="${receiptUrl}" alt="Your payment receipt" onclick="openReceiptFull('${receiptUrl}')" style="max-width:90px; max-height:90px; object-fit:cover; border-radius:6px; cursor:zoom-in"> Your submitted receipt</p>`;
+      }
       const pastTag = isPast ? ' <span class="badge" style="text-transform:none; background:var(--gray-200); color:var(--gray-700)">Completed</span>' : "";
       const reminderLine = isPast ? "" : `<p class="hint">🔔 Reminder: day before (${prettyDate(dayBefore(b.date))})</p>`;
       const teamBlock = (b.teamEvent && me && me.teamCode && !isPast) ? `<div class="reason-block" style="background:var(--primary-light); color:var(--primary-dark)">
@@ -938,7 +1017,7 @@ function openJoinModal(bookingId){
       <label style="margin-top:8px">Payment reference (receipt number) — required</label>
       <input id="joinPayNote" placeholder="e.g. DuitNow receipt 8837192">
       <label>Receipt image (screenshot of your payment) — required</label>
-      <input id="joinPayReceipt" type="file" accept="image/png,image/jpeg,image/gif">
+      <input id="joinPayReceipt" type="file" accept="image/png,image/jpeg">
     </div>` : "";
   const teamBlock = b.teamEvent ? `
     <div class="reason-block" style="background:var(--primary-light); color:var(--primary-dark); margin-top:12px">
@@ -1009,6 +1088,8 @@ async function confirmJoin(bookingId){
       if (!payNote) { toast("Please enter your payment reference (receipt number)."); return; }
       if (!/^[A-Za-z0-9\-/ ]{4,40}$/.test(payNote)) { toast("Payment reference can only contain letters, numbers, dashes and spaces (e.g. DuitNow receipt 8837192)."); return; }
       if (!payFile) { toast("Please upload your receipt image (screenshot of your payment)."); return; }
+      try { await validateReceiptFile(payFile); }
+      catch (e) { toast(e.message); return; }
       const dataUrl = await new Promise((resolve, reject) => {
         const r2 = new FileReader();
         r2.onload = () => resolve(r2.result);
@@ -1184,16 +1265,20 @@ function chatbotAddSplit(who, text, save = true, source = null){
   const rawLines = String(text).split("\n");
   const parts = [];
   let current = [];
+  const flush = () => {
+    if (current.length) parts.push(current.join("\n"));
+    current = [];
+  };
   rawLines.forEach(line => {
     const isBullet = /^\s*([*•-]|\d+\.)\s+/.test(line) || line.trim().startsWith("**");
-    if (isBullet && current.length) {
-      parts.push(current.join("\n"));
-      current = [];
+    if (!line.trim()) {
+      flush();
+      return;
     }
+    if (isBullet && current.length) flush();
     current.push(line);
-    if (!isBullet && line.trim() === "") current = [];
   });
-  if (current.length) parts.push(current.join("\n").trim());
+  flush();
   const clean = parts.map(s => s.trim()).filter(Boolean);
   if (clean.length <= 1) { chatbotAddMsg(who, text, save, source); return; }
   clean.forEach(part => chatbotAddMsg(who, part, save, source));
@@ -1304,19 +1389,27 @@ function buildOrganizerParticipantsTable(b){
     const withTeam = new Set(teams.flatMap(t => (t.members || []).map(m => m.email)));
     let rows = teams.map((t, i) => {
       const members = (t.members || []).map(m => parts.find(p => p.email === m.email)).filter(Boolean);
-      const memberRows = members.map(m => orgPartRow(m, "Team " + String.fromCharCode(65 + (i % 26)) + " (" + t.code + ")")).join("");
+      const memberRows = members.map(m => orgPartRow(m, "Team " + String.fromCharCode(65 + (i % 26)) + " (" + t.code + ")", b.id)).join("");
       return memberRows ? `<tr><td colspan="5" style="background:var(--primary-light); font-weight:700">Team ${String.fromCharCode(65 + (i % 26))} — ${t.code} (${members.length}/${b.teamSize})</td></tr>${memberRows}` : "";
-    }).join("") + parts.filter(p => !withTeam.has(p.email)).map(p => orgPartRow(p, "-")).join("");
+    }).join("") + parts.filter(p => !withTeam.has(p.email)).map(p => orgPartRow(p, "-", b.id)).join("");
     return `<table><tr><th>#</th><th>Participant</th><th>Course</th><th>Team</th><th>Payment</th></tr>${rows}</table>`;
   }
   let counter = 0;
   const rows = parts.map(p => `<tr><td>${++counter}</td><td><b>${p.name}</b><br><small style="color:var(--gray-500)">${p.email}</small></td><td><small>${p.course || "-"}</small><br><small style="color:var(--gray-500)">${p.year || ""}</small></td><td><small>${p.contact || "-"}</small></td><td>${badgeForPayment(p.paymentStatus)}</td></tr>`).join("");
   return `<table><tr><th>#</th><th>Participant</th><th>Course / Year</th><th>Contact</th><th>Payment</th></tr>${rows}</table>`;
 }
-function orgPartRow(p, teamCell){
-  const receiptImg = p.receipt ? `<br><img src="/${p.receipt}" alt="receipt" onclick="openReceiptFull('${p.receipt}')" style="max-width:80px; max-height:80px; object-fit:cover; border-radius:6px; border:1px solid var(--gray-200); margin-top:4px; cursor:zoom-in">` : "";
+function participantReceiptUrl(bookingId, email){
+  const safeEmail = encodeURIComponent(email).replace(/'/g, "%27");
+  return `/api/receipts/participant?bookingId=${encodeURIComponent(bookingId)}&participantEmail=${safeEmail}`;
+}
+function rentReceiptUrl(bookingId){
+  return `/api/receipts/rent?bookingId=${encodeURIComponent(bookingId)}`;
+}
+function orgPartRow(p, teamCell, bookingId){
+  const receiptUrl = participantReceiptUrl(bookingId, p.email);
+  const receiptImg = p.hasReceipt ? `<br><img src="${receiptUrl}" alt="receipt" onclick="openReceiptFull('${receiptUrl}')" style="max-width:80px; max-height:80px; object-fit:cover; border-radius:6px; border:1px solid var(--gray-200); margin-top:4px; cursor:zoom-in">` : "";
   return `<tr>
-    <td><b>${p.name}</b><br><small style="color:var(--gray-500)">${p.email}</small>${p.paymentNote ? `<br><small style="color:var(--gray-500)">Ref: ${p.paymentNote}</small>` : ""}${p.receipt ? receiptImg : ""}</td>
+    <td><b>${p.name}</b><br><small style="color:var(--gray-500)">${p.email}</small>${p.paymentNote ? `<br><small style="color:var(--gray-500)">Ref: ${p.paymentNote}</small>` : ""}${p.hasReceipt ? receiptImg : ""}</td>
     <td><small>${p.course || "-"}${p.year ? " · " + p.year : ""}</small><br><small style="color:var(--gray-500)">${p.contact || ""}</small></td>
     <td>${teamCell}</td>
     <td>${badgeForPayment(p.paymentStatus)}</td>
@@ -1444,10 +1537,12 @@ function renderMyBookings(){
 function renderRentCell(b){
   if (!b.rentRequired) return '<small style="color:var(--gray-500)">Free</small>';
   const st = b.rentStatus || "pending";
-  if (st === "paid") return `RM ${(b.rentFee || 0).toFixed(2)}<br><small style="color:var(--success)">✅ Paid</small>`;
-  if (st === "submitted") return `RM ${(b.rentFee || 0).toFixed(2)}<br><small style="color:var(--warning)">⏳ Waiting for admin</small>`;
-  if (st === "rejected") return `RM ${(b.rentFee || 0).toFixed(2)}<br><small style="color:var(--danger)">❌ Rejected — ${rentDeadlineText(b)}</small><br><button class="btn sm success" onclick="openRentSubmit(${b.id})">Re-upload receipt</button>`;
-  return `RM ${(b.rentFee || 0).toFixed(2)}<br><button class="btn sm success" onclick="openRentSubmit(${b.id})">I have paid</button>`;
+  const receiptUrl = rentReceiptUrl(b.id);
+  const receipt = b.hasRentReceipt ? `<br><img src="${receiptUrl}" alt="Your rental receipt" onclick="openReceiptFull('${receiptUrl}')" style="max-width:70px; max-height:70px; object-fit:cover; border-radius:6px; cursor:zoom-in">` : "";
+  if (st === "paid") return `RM ${(b.rentFee || 0).toFixed(2)}<br><small style="color:var(--success)">✅ Paid</small>${receipt}`;
+  if (st === "submitted") return `RM ${(b.rentFee || 0).toFixed(2)}<br><small style="color:var(--warning)">⏳ Waiting for admin</small>${receipt}`;
+  if (st === "rejected") return `RM ${(b.rentFee || 0).toFixed(2)}<br><small style="color:var(--danger)">❌ Rejected — ${rentDeadlineText(b)}</small>${receipt}<br><button class="btn sm success" onclick="openRentSubmit(${b.id})">Re-upload receipt</button>`;
+  return `RM ${(b.rentFee || 0).toFixed(2)}${receipt}<br><button class="btn sm success" onclick="openRentSubmit(${b.id})">I have paid</button>`;
 }
 function openRentSubmit(bookingId){
   const b = bookings.find(x => x.id === bookingId);
@@ -1459,9 +1554,9 @@ function openRentSubmit(bookingId){
     <label>Payment reference (receipt number / transaction ID) — required</label>
     <input id="rentNote" placeholder="e.g. DuitNow receipt 8837192">
     <label>Receipt image (screenshot of your payment) — required</label>
-    <input id="rentReceipt" type="file" accept="image/png,image/jpeg,image/gif" onchange="previewRentReceipt()">
+    <input id="rentReceipt" type="file" accept="image/png,image/jpeg" onchange="previewRentReceipt()">
     <img id="rentReceiptPreview" style="display:none; max-width:100%; max-height:200px; border-radius:8px; margin-top:8px" alt="receipt preview">
-    ${b.receipt ? `<p class="hint">📎 A receipt image is already uploaded — submitting again will replace it.</p>` : ""}
+    ${b.hasRentReceipt ? `<p class="hint">📎 A receipt image is already uploaded — submitting again will replace it.</p><img src="${rentReceiptUrl(b.id)}" alt="Your rental receipt" onclick="openReceiptFull('${rentReceiptUrl(b.id)}')" style="max-width:100%; max-height:200px; border-radius:8px; cursor:zoom-in">` : ""}
     <button class="btn success" onclick="submitRent(${bookingId})">📨 Submit payment</button>
     <button class="btn secondary" onclick="closeModal()">Cancel</button>
   `);
@@ -1484,6 +1579,7 @@ async function submitRent(bookingId){
   if (!note) { toast("Please enter your payment reference (receipt number)."); return; }
   if (!hasFile) { toast("Please upload your receipt image (screenshot of your payment)."); return; }
   try {
+    await validateReceiptFile(fileInput.files[0]);
     const dataUrl = await new Promise((resolve, reject) => {
       const r = new FileReader();
       r.onload = () => resolve(r.result);
@@ -1550,9 +1646,9 @@ function openPaymentSubmit(bookingId){
     <label>Payment reference (receipt number / transaction ID) — required</label>
     <input id="payNote" placeholder="e.g. DuitNow receipt 8837192">
     <label>Receipt image (screenshot of your payment) — required</label>
-    <input id="payReceipt" type="file" accept="image/png,image/jpeg,image/gif" onchange="previewReceipt()">
+    <input id="payReceipt" type="file" accept="image/png,image/jpeg" onchange="previewReceipt()">
     <img id="payReceiptPreview" style="display:none; max-width:100%; max-height:200px; border-radius:8px; margin-top:8px" alt="receipt preview">
-    ${me && me.receipt ? `<p class="hint">📎 A receipt image is already uploaded — submitting again will replace it. You still need to pick the image file again.</p>` : ""}
+    ${me && me.hasReceipt ? `<p class="hint">📎 A receipt image is already uploaded — submitting again will replace it. You still need to pick the image file again.</p>` : ""}
     <button class="btn success" onclick="submitPayment(${bookingId})">📨 Submit payment</button>
     <button class="btn secondary" onclick="closeModal()">Cancel</button>
   `);
@@ -1576,6 +1672,7 @@ async function submitPayment(bookingId){
   if (!note) { toast("Please enter your payment reference (receipt number)."); return; }
   if (!hasFile) { toast("Please upload your receipt image (screenshot of your payment)."); return; }
   try {
+    await validateReceiptFile(fileInput.files[0]);
     // upload the receipt image first
     const dataUrl = await new Promise((resolve, reject) => {
       const r = new FileReader();
@@ -1605,7 +1702,7 @@ function openPaymentTracker(bookingId){
     <td>${p.name}<br><small style="color:var(--gray-500)">${p.email}</small>
       ${p.paymentNote ? `<br><small style="color:var(--gray-500)">🧾 Ref: ${p.paymentNote}</small>` : ""}
       ${(p.paymentStatus || "") === "rejected" ? `<br><small style="color:var(--danger)">⏰ ${paymentDeadlineText(p)} to re-submit</small>` : ""}
-      ${p.receipt ? `<br><img src="/${p.receipt}" alt="receipt" onclick="openReceiptFull('${p.receipt}')" style="max-width:90px; max-height:90px; object-fit:cover; border-radius:6px; border:1px solid var(--gray-200); margin-top:4px; cursor:zoom-in">` : ""}</td>
+      ${p.hasReceipt ? `<br><img src="${participantReceiptUrl(b.id, p.email)}" alt="receipt" onclick="openReceiptFull('${participantReceiptUrl(b.id, p.email)}')" style="max-width:90px; max-height:90px; object-fit:cover; border-radius:6px; border:1px solid var(--gray-200); margin-top:4px; cursor:zoom-in">` : ""}</td>
     <td>${p.course || "-"}</td>
     ${b.teamEvent ? `<td>${teamCodeCol}</td>` : ""}
     <td>${badge(p.paymentStatus || "pending")}</td>
@@ -1648,12 +1745,12 @@ async function confirmPayment(bookingId, participantEmail, confirm){
     renderMyBookings();
   } catch (e) { toast(e.message); }
 }
-function openReceiptFull(receiptPath){
+function openReceiptFull(receiptUrl){
   // show the receipt full-size in a modal instead of opening a new tab
   // (some embedded browsers block new tabs)
   openModal(`
     <h2>🧾 Receipt</h2>
-    <img src="/${receiptPath}" alt="receipt" style="width:100%; border-radius:8px; border:1px solid var(--gray-200)">
+    <img src="${receiptUrl}" alt="receipt" style="width:100%; border-radius:8px; border:1px solid var(--gray-200)">
     <p class="hint">Reference and details are in the payment tracker.</p>
     <button class="btn secondary" onclick="closeModal()">Close</button>
   `);
@@ -1738,7 +1835,8 @@ async function renderAdmin(){
     const st = b.rentStatus || "pending";
     const fee = `RM ${(b.rentFee || 0).toFixed(2)}<br>`;
     const ref = b.rentNote ? `<small style="color:var(--gray-500)">🧾 ${b.rentNote}</small><br>` : "";
-    const receipt = b.rentReceipt ? `<img src="/${b.rentReceipt}" alt="receipt" onclick="openReceiptFull('${b.receipt || b.rentReceipt}')" style="max-width:70px; max-height:70px; object-fit:cover; border-radius:6px; border:1px solid var(--gray-200); margin-top:4px; cursor:zoom-in">` : "";
+    const receiptUrl = rentReceiptUrl(b.id);
+    const receipt = b.hasRentReceipt ? `<img src="${receiptUrl}" alt="receipt" onclick="openReceiptFull('${receiptUrl}')" style="max-width:70px; max-height:70px; object-fit:cover; border-radius:6px; border:1px solid var(--gray-200); margin-top:4px; cursor:zoom-in">` : "";
     if (st === "paid") return `${fee}<span class="badge approved" style="text-transform:none">✅ Fee paid</span>${receipt ? "<br>" + receipt : ""}`;
     if (st === "rejected") return `${fee}<span class="badge" style="text-transform:none; background:var(--danger-light); color:var(--danger)">❌ Rejected</span><br><small style="color:var(--danger)">${rentDeadlineText(b)}</small><br><small style="color:var(--gray-500)">Renter may re-upload once</small>${receipt ? "<br>" + receipt : ""}`;
     if (st === "submitted") return `${fee}${ref}${receipt ? receipt + "<br>" : ""}<span class="badge pending" style="text-transform:none">⏳ Submitted</span>`;
@@ -1795,7 +1893,7 @@ function rentDeadlineText(b){
 }
 async function confirmRent(bookingId, confirm){
   try {
-    await api("/api/rent/confirm", { bookingId, confirm: confirm ? "true" : "false" });
+    await api("/api/rent/confirm", { bookingId, confirm: confirm ? "true" : "false", adminEmail: session.email });
     await refreshState();
     toast(confirm ? "Receipt accepted — booking approved automatically." : "Receipt rejected — booking rejected automatically. The renter may re-upload once.");
     renderAdmin();
@@ -1860,7 +1958,7 @@ async function decide(id, status){
   if (!b) return;
   const v = venueById(b.venueId);
   try {
-    await api("/api/bookings/decide", { id, approve: status === "approved" });
+    await api("/api/bookings/decide", { id, approve: status === "approved", adminEmail: session.email });
     await refreshState();
     if (status === "approved") notify(`✅ Approved: "${b.eventName}" — broadcast sent to all students.`);
     else notify(`❌ Rejected: "${b.eventName}".`);
