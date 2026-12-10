@@ -1,6 +1,6 @@
 # CampusEvent — Universiti Malaya Venue Booking & Event Platform
 
-**WIX1002 Fundamentals of Programming (FOP) | Group DS4 | Track 2: Campus Life & Student Services**
+**WIX1002 Fundamentals of Programming (FOP) | Group 70-DS4 | Track 2: Campus Life & Student Services**
 
 CampusEvent is a centralised platform for discovering campus events, reserving venues and managing student participation. It combines a Java backend, a web-based graphical user interface and a Scanner-based console menu. The project supports SDG 4 (Quality Education) and SDG 11 (Sustainable Cities and Communities).
 
@@ -245,6 +245,6 @@ CampusEvent is an academic prototype. The console provides a simplified demonstr
 
 ## 11. Project team
 
-**Group DS4 — Universiti Malaya, Faculty of Computer Science and Information Technology.**
+**Group 70-DS4 — Universiti Malaya, Faculty of Computer Science and Information Technology.**
 
 See the submitted project report for individual contributions, UML diagrams, implementation details, screenshots and references.
