@@ -1,50 +1,172 @@
 # CampusEvent — Universiti Malaya Venue Booking & Event Platform
 
-FOP Project — Java backend + web frontend.
+**WIX1002 Fundamentals of Programming (FOP) | Group DS4 | Track 2: Campus Life & Student Services**
 
-## How to run
+CampusEvent is a centralised platform for discovering campus events, reserving venues and managing student participation. It combines a Java backend, a web-based graphical user interface and a Scanner-based console menu. The project supports SDG 4 (Quality Education) and SDG 11 (Sustainable Cities and Communities).
 
-### Easiest: double-click `run.bat`
-Compiles the Java backend and starts the server, then opens http://localhost:8080 automatically.
+**Live website:** https://campusevent-av8y.onrender.com/
 
-### Manual (VS Code terminal)
-```
-javac -d bin CampusEvent.java
+## 1. Quick start for evaluators
+
+### Requirements
+
+- Java Development Kit (JDK) 17 or newer, with `java` and `javac` available in the terminal.
+- A modern web browser.
+- Internet access and a Gemini API key for live AI responses (optional for the rule-based fallback).
+
+Extract the submitted ZIP and keep its folder structure, including the supplied `data/campusevent.txt` demonstration data file.
+
+### Windows: easiest method
+
+Double-click `run.bat`. It compiles the Java source, opens the browser and starts the application. Refresh the browser if it opens before the server is ready. Keep the terminal running while using the website.
+
+### Manual execution (VS Code or another terminal)
+
+From the project root:
+
+```bash
+javac --release 17 -d bin CampusEvent.java
 java -cp bin CampusEvent
 ```
-Then open http://localhost:8080
 
-## Project layout
-- `CampusEvent.java` — ALL Java code in ONE file (backend, business logic, AI chatbot, payments, teams)
-- `web/` — frontend (index.html, app.js, styles.css, manifest.json, icon)
-- Event posters support PNG, JPG/JPEG, GIF, WebP, BMP, and AVIF up to 5 MiB per file. Expiry checks use Asia/Kuala_Lumpur time, and completed events remain in history.
-- `data/campusevent.txt` — database file (auto-created, loaded on every start)
-- `data/campusevent.txt.bak` — previous data file retained before replacement
-- `report.txt` — generated daily booking report
-- AI chatbot key setup (required for the AI assistant):
-  1. Get a free key at https://aistudio.google.com/apikey
-  2. Create a file named `config.txt` in this folder with ONE line:
-     `GEMINI_API_KEY=your-key-here`
-     (the file is git-ignored; on Render the key is set as the
-      GEMINI_API_KEY environment variable instead - never commit it)
-  3. The AIHelper class reads the key from the environment variable first,
-     then config.txt. Without a key or internet the app catches
-     AIServiceException and uses the rule-based fallback - everything
-     else keeps working.
-  4. Every AI reply shown to a user is logged to `ai_log.txt` with a
-     [SOURCE: ...] tag (Gemini / rule-based fallback / rejected AI answer).
-  5. To test the AI fallback: rename config.txt temporarily and ask the
-     chatbot a venue question - answers still appear, tagged as rule-based.
-     The fallback checks venue activity, capacity, rental budget and date
-     availability; it accepts comma-separated headcounts and common English
-     month-name dates, and provides basic booking and paid-event guidance.
+Open **http://localhost:8080**.
 
-## Text data formats
+On Linux/macOS, `bash run.sh` is another option. No external Java libraries, database server or npm installation are required to run the application.
 
-`data/campusevent.txt` is UTF-8, one record per line, with comma-separated
-fields and a record type in the first field. This is a simple delimiter format,
-not quoted CSV: user-entered commas are stored as semicolons and line breaks as
-spaces. Activities and slot lists use `|`.
+To select a different port and local data file, for example for isolated testing:
+
+```bash
+java -cp bin CampusEvent 8081 data/demo_test.txt
+```
+
+Open http://localhost:8081 for this instance. A newly created data file has default seed records rather than the bundled demonstration account.
+
+### Demonstration accounts
+
+| Role | How to access |
+|---|---|
+| Student / Participant | Select **Student**, sign up using an `@siswa.um.edu.my` email address and set a password. |
+| Event Organiser | Log in as a student and submit a venue booking request through the Venues tab. |
+| Administrator | Select **Staff / Admin** and log in using email `admindemo@um.edu.my` and password `hihihi` with the bundled local demonstration data file. |
+
+**Local demonstration credentials — private evaluator submission only.** Public administrator self-registration is disabled. The online deployment has its own application data and may use different credentials; obtain its password privately from the group.
+
+Use fictional student details and dummy payment receipts during testing. Do not publish this evaluator copy of the README, administrator passwords, API keys or private user records. Keep the bundled data file for the evaluator demonstration; deleting it creates a different default administrator account.
+
+## 2. Main features
+
+| User | Functionality |
+|---|---|
+| Student / Participant | Browse and filter events and venues, register for events, create or join teams, view calendar reminders, submit payment receipts and request withdrawal. |
+| Event Organiser | Book venues, configure event details and participant limits, upload posters, manage participants and teams, verify payments, process withdrawal requests and communicate with administrators. |
+| Administrator | Review and approve or reject booking requests, add or edit venues, configure available slots and rental fees, verify venue rental payments and communicate with organisers. |
+| AI Assistant | Recommend suitable venues using actual venue records, event requirements and booking availability; provide basic booking and paid-event guidance. |
+
+Business rules include booking conflict checks, venue capacity validation, prevention of duplicate registrations, team capacity checks and rejection of disabled or expired booking slots. Booking time checks use the Asia/Kuala_Lumpur time zone. Completed events remain accessible in history.
+
+The web interface is the primary interface for authenticated student, organiser and administrator workflows.
+
+## 3. Scanner-based console menu
+
+The console menu and web server share the same `DataStore` and `CampusEventService` instances.
+
+| Option | Function |
+|---|---|
+| 1 | List all venues. |
+| 2 | Search venues by minimum capacity. |
+| 3 | Submit a sample venue booking request. |
+| 4 | Retrieve bookings by requester email. |
+| 5 | Ask the AI venue assistant. |
+| 6 | Generate today's booking report in `report.txt`. |
+| 0 | Close the console menu while the web server continues running. |
+
+The console is a simplified academic demonstration. Option 3 uses tomorrow's date and a predefined time slot and activity type. Full booking configuration and authenticated user-role operations are available through the web interface. The console does not implement the same account authentication as the website and should be accessible only to trusted local evaluators or operators.
+
+Option 6 lists bookings scheduled for the current Malaysian date, including event name, time slot, booking status and participant count. A report with zero bookings is valid if no bookings are scheduled for today.
+
+## 4. AI assistant setup and testing
+
+### Enable live Gemini responses
+
+1. Obtain a Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
+2. Create a file named `config.txt` in the project root.
+3. Add the following line, replacing the placeholder with your own key:
+
+```text
+GEMINI_API_KEY=YOUR_API_KEY
+```
+
+4. Start or restart CampusEvent, log in as a student and open the website chatbot. Alternatively, use console option 5.
+
+`AIHelper` checks the `GEMINI_API_KEY` environment variable first and then reads `config.txt`. The configuration file is excluded from GitHub by `.gitignore`. Never commit or distribute real API credentials.
+
+### AI implementation
+
+- `AIHelper.ask(String prompt)` communicates with Google Gemini using Java's `HttpURLConnection`.
+- JSON requests and responses are handled using String-based construction and parsing without external JSON libraries.
+- The system prompt and venue context provide current venue information to the AI service.
+- `geminiAnswerIsValid()` checks venue recommendations against actual records. Unsuitable answers can be replaced with rule-based suggestions.
+- `AIServiceException` is caught when the AI service is unavailable, and `ruleFallback()` provides alternative responses without stopping other application features.
+- The fallback considers activity suitability, participant capacity, rental budget and date availability. It supports comma-separated headcounts, common English month-name dates and basic procedural guidance.
+
+### Suggested AI test questions
+
+| Question | Expected behaviour |
+|---|---|
+| Recommend a venue for a workshop with 35 students. | Recommend suitable venues with sufficient capacity, based on existing records. |
+| Where can five students hold a meeting? | Interpret the participant count and suggest suitable venues. |
+| Recommend a venue within a rental budget of RM50. | Consider the rental budget when recommending venues. |
+| How do I book a venue? | Provide booking guidance. |
+| Recommend a swimming venue for 10,000 participants. | Avoid recommending an unsuitable or undersized venue as a single-session solution. |
+
+### Test the fallback without an API key
+
+Stop the local application, temporarily rename `config.txt`, and ensure the `GEMINI_API_KEY` environment variable is not set in the test environment. Restart the application and ask a venue question. The website should display a rule-based answer, or the console should display an AI-unavailable message followed by alternative suggestions. Restore your configuration after testing.
+
+### AI response logging
+
+`AIHelper.logReply()` appends the final displayed AI responses to `ai_log.txt`, including:
+
+- Timestamp and response source (Gemini, rule-based fallback or rule-based venue validation).
+- User prompt and final displayed response.
+
+The logging mechanism sanitises recognised sensitive credential patterns. Do not enter real passwords, API keys or confidential data into the chatbot. Logging can be affected by file-writing failures.
+
+## 5. Project structure
+
+| File / directory | Purpose |
+|---|---|
+| `CampusEvent.java` | Java backend containing 33 classes (including nested classes) and one interface. |
+| `web/index.html` | Web interface structure. |
+| `web/app.js` | Frontend interactions, HTTP API requests and dynamic content. |
+| `web/styles.css` | Website layout and styling. |
+| `web/manifest.json`, `web/sw.js` | Progressive Web App configuration and service worker. |
+| `web/uploads/` | Public event poster storage; older bundles may also contain legacy receipt files. |
+| `data/campusevent.txt` | Central UTF-8 text data file. |
+| `data/campusevent.txt.bak` | Previous data file retained before replacement, generated during saving. |
+| `data/private-receipts/` | Default private payment receipt directory, created as needed. |
+| `config.txt` | Local Gemini API configuration, created by the evaluator and excluded from Git. |
+| `ai_log.txt` | Generated AI response log. |
+| `report.txt` | Generated daily booking report. |
+| `run.bat`, `run.sh`, `build.sh` | Local execution and build scripts. |
+| `Dockerfile` | Java 17 container build and deployment configuration. |
+
+### Backend design
+
+- `CampusEvent`: entry point and Scanner menu.
+- `CampusEventService`: shared business logic and venue recommendation rules.
+- `DataStore`: fixed-size object arrays, integer counters, searching and capacity checks.
+- `FileManager`: text file storage, loading and backup creation.
+- `User`, `Student`, `Admin`: abstract parent class and subclasses demonstrating inheritance and method overriding.
+- `Server` and `StaticHandler`: Java HTTP server, API request handling, authenticated sessions and frontend resources.
+- `AIHelper`: Gemini API integration and response logging.
+- `DataStore.Snapshot`: captures array state for rollback in supported operations.
+
+The frontend communicates with Java's built-in `HttpServer` using the JavaScript Fetch API, HTTP requests and JSON responses. Application business rules are implemented in Java.
+
+## 6. Text data formats and persistence
+
+`data/campusevent.txt` uses UTF-8 encoding, with one record per line. Fields are separated by commas and the first field identifies the record type. This is a simple delimiter format rather than quoted CSV: user-entered commas become semicolons and line breaks become spaces. Multiple activities and configured time slots use the pipe (`|`) separator.
 
 | Record | Field order |
 |---|---|
@@ -58,92 +180,71 @@ spaces. Activities and slot lists use `|`.
 | `BROADCAST` | type, text, at, bookingId |
 | `CHAT` | type, bookingId, from, text, at |
 
-Student records from older files without a password hash continue to load.
-Records written by the previous student-field-order bug are recognized and
-loaded with their course, organizer status, and hash in the correct fields.
-Password hashes are salted PBKDF2 values; legacy SHA-256 values are verified
-once and upgraded on successful login. Saves are written to a temporary file
-and replaced atomically when supported; the previous file is copied to `.bak`.
-Malformed record lines are reported to the console and skipped so startup can
-continue. Back up the data file and its `.bak` before manual edits.
+Illustrative venue record:
 
-## Authentication and receipt privacy
+```text
+VENUE,6,Seminar Room,40,Projector;Whiteboard,Workshop,08:00-10:00,false,0.0,
+```
 
-Successful login, registration, and first-time password setup issue a random
-12-hour server-side session in an `HttpOnly`, `SameSite=Strict` cookie. Sessions
-are held in a fixed-size Java array, are not persisted, and are invalidated on
-logout or password changes. Protected API operations use the authenticated
-account and server-side role checks; client-supplied email and role values are
-not accepted as identity proof. Authenticated POSTs must be same-origin.
+An empty venue slot field means all standard time slots are enabled. Team membership uses `PARTICIPATION` records with negative booking IDs representing team IDs. Chat sender roles in the current version are stored as `admin` or `student`, derived from the authenticated session.
 
-New participant and venue-rental receipts are stored outside `web/`, in a
-`private-receipts/` directory beside the configured data file when possible.
-If the data file is placed under `web/`, storage is forced outside that public
-root. On startup, referenced legacy receipt files are migrated from
-`web/uploads/`; direct `/uploads/...`
-access is restricted to public event posters. Receipt images are served only
-through authenticated endpoints: participants can view their own, organizers
-can view participant receipts for their own events and their own rental
-receipts, and administrators can review submitted receipts. Keep the data
-directory, its `private-receipts/` subdirectory, and `web/uploads/` on
-persistent storage when deploying.
+Older student records without password hashes and records affected by the previous student field-order issue are supported. Passwords are stored as salted PBKDF2 hashes, and supported legacy SHA-256 hashes are upgraded after successful login.
 
-## Evaluator setup and deployment storage
+`FileManager.save()` writes records to a temporary file, retains a backup and replaces the original file atomically when supported. `FileManager.load()` reconstructs objects and counters at startup and skips malformed records. For supported service operations, `persistOrRollback()` restores the previous array state and affected attributes when saving fails.
 
-Use Java 17 or newer. From the project root, run `javac -d bin CampusEvent.java`
-and then `java -cp bin CampusEvent`; the scanner menu can be exited with EOF
-while the web server continues running. Java classes are nested in
-`CampusEvent.java`; compare the concepts documented in the FOP checklist below
-against the course's actual Week 1–10 syllabus during evaluator review.
+To demonstrate persistence, create a fictional record, stop Java using `Ctrl+C`, restart the application with the same data file and verify that the record is retained. Back up the data file before manual changes.
 
-For deployments, supply a persistent disk and point the Java data-file argument
-to its mounted path (the second command-line argument). Without a mounted
-persistent disk, container-local data can be lost when a service is recreated.
-Public poster uploads use `web/uploads`; private receipts are stored beside the
-configured data file. Preserve both locations on persistent storage.
-Do not copy `config.txt` or API credentials into the Docker image.
+## 7. Authentication and upload privacy
 
-## Testing the AI quickly
-- Compile and run: `javac -d bin CampusEvent.java` then `java -cp bin CampusEvent`
-- Open http://localhost:8080 and ask the chatbot e.g.
-  "where can I hold a workshop for 35 students?"
-- Expected: venue recommendations validated against the real venue records;
-  a capacity check (a 120-person swimming event suggests split sessions).
+- The web server issues random server-side sessions stored in a fixed-size array, with a 12-hour lifetime and `HttpOnly`, `SameSite=Strict` cookies. Sessions are not persisted across restarts. Logout revokes the current session, and password changes invalidate relevant sessions.
+- Protected web API operations validate account identity and role on the server; authenticated POST requests require the same origin.
+- Booking chat is restricted to the booking requester and administrators. The backend determines the sender role from the authenticated session.
+- Payment receipts are stored outside the public web directory, normally beside the configured data file in `private-receipts/`. Referenced legacy receipts are migrated where possible. Authenticated receipt endpoints enforce ownership and role checks.
+- Public event posters support PNG, JPG/JPEG, GIF, WebP, BMP and AVIF, up to 5 MiB per file.
 
-## Deploy to Render.com (permanent public website)
-1. Push this repo to GitHub
-2. Go to https://dashboard.render.com -> New -> Web Service
-3. Connect your GitHub repo
-4. Settings:
-   - Runtime: Java (or use Docker-less build command)
-   - Build Command: `./build.sh`
-   - Start Command: `java -cp bin CampusEvent`
-5. Add Environment Variable: `JAVA_VERSION` = 17 (Render detects system.properties automatically)
-6. Deploy — you get a permanent URL like https://campusevent-xxxx.onrender.com
-7. Add the AI key: Environment -> `GEMINI_API_KEY` = your key from aistudio.google.com/apikey
-   (the server reads GEMINI_API_KEY automatically — no gemini-key.txt needed on the cloud)
+These are protections for the academic prototype, not a claim of production-grade security. Independent university identity verification, administrator provisioning and account recovery require further strengthening before a real-world rollout. Use fictional records in demonstration environments.
 
-## Login
-- Students: Sign up first (Student tab) with your @siswa.um.edu.my email
-- Staff/admin accounts must already exist in the data file; public staff self-registration is disabled.
+## 8. Deployment on Render
 
-## FOP requirements checklist
-| # | Requirement | Where |
+The supplied `Dockerfile` uses a Java 17 JDK image and compiles `CampusEvent.java`. To deploy a demonstration instance:
+
+1. Connect the GitHub repository to a Render Web Service.
+2. Select the Docker runtime and the repository's `main` branch (or the intended release branch).
+3. Use the supplied `Dockerfile` and default project-root build context.
+4. Set `GEMINI_API_KEY` in the service's environment variables if live AI responses are required.
+5. Deploy the selected commit and open the service URL.
+
+The Java server uses the host's `PORT` environment variable when no explicit port argument is supplied. Do not include local `config.txt` or API credentials in the Docker image.
+
+Cloud persistence depends on the hosting configuration. Without persistent storage, container-local application data and uploads can be lost on restart or redeployment. A persistent deployment must preserve the configured data file, its backup, private receipts and public poster uploads. The data file path can be supplied as the second Java command-line argument after the port.
+
+## 9. FOP requirements checklist
+
+| # | Requirement | Implementation / evidence |
 |---|---|---|
-| 1 | Java backend | `CampusEvent.java` (all logic in Java) |
-| 2 | GUI frontend connected to backend | `web/index.html` calls the Java HTTP API |
-| 3 | Plain arrays + counters, no Collections | array holder classes inside CampusEvent.java |
-| 4 | Inheritance and polymorphism | abstract User -> Student, Admin (overridden methods) |
-| 5 | Custom exceptions thrown and caught | EventFullException, SlotTakenException, RentUnpaidException, TeamFullException, InvalidInputException, NotFoundException, NotParticipatingException |
-| 6 | Data saved to and reloaded from files | FileManager inside CampusEvent.java -> data/campusevent.txt |
-| 7 | AI feature | Gemini-powered chatbot (prompt engineering + venue context) with rule-based fallback, plus rule-based venue recommendation engine |
-| 8 | Scanner text menu and generated report | `runTextMenu()`; daily report written to `report.txt` |
-| 9 | Class count | 28 named Java classes and 1 interface in `CampusEvent.java` |
+| 1 | Backend written in Java | `CampusEvent.java`: business logic, storage, HTTP server and AI integration. |
+| 2 | GUI frontend connected to the backend | `web/index.html` and `web/app.js`: Fetch API communicating with Java `HttpServer`. |
+| 3 | Plain arrays with counters (no Collections) | `DataStore`: nine application object arrays, integer counters and loop-based operations; `SessionManager` uses an additional fixed-size array. |
+| 4 | Inheritance and polymorphism | Abstract `User` class, `Student` and `Admin` subclasses, overridden methods and common `User[]` storage. |
+| 5 | Custom exceptions thrown and caught | `CampusEventException` and nine subclasses, including `AIServiceException`; separate API security exception handling. |
+| 6 | Data saved to and reloaded from files | `FileManager.save()` and `load()`, `campusevent.txt` and backup creation. |
+| 7 | AI feature | `AIHelper.ask(String prompt)`, `HttpURLConnection`, manual JSON processing and venue recommendation validation. |
+| 8 | All planned features working | Main student, organiser and administrator workflows are implemented; see the project report and video demonstration for execution evidence. |
+| 9 | Minimum 10 Java classes | 33 Java classes (including nested classes) and one interface. |
+| 10 | Scanner-based text menu | `CampusEvent.runTextMenu()` demonstrates input, searching, sample booking, AI assistance and reporting. |
+| 11 | Report generation and file output | Console option 6 generates `report.txt`. |
+| 12 | AI configuration and fallback mechanism | `config.txt` or `GEMINI_API_KEY`, `AIServiceException` and `ruleFallback()`. |
+| 13 | AI response logging | `AIHelper.logReply()` records displayed responses and their sources in `ai_log.txt`. |
+| 14 | Authentication and data protection | Password hashing, server-side sessions, role checks, private receipt storage and rollback for supported operations. |
 
-Concepts visible in the implementation include primitive/reference types,
-variables, operators, conditionals, loops, arrays and counters, methods and
-parameters, classes/objects/constructors, encapsulation, inheritance,
-overriding, polymorphism, custom exceptions, Scanner input, text-file I/O,
-string processing, date/time handling, and HTTP networking. The exact Week
-1–10 syllabus was not supplied; verify the mapping against the instructor's
-course outline before claiming week-by-week coverage.
+Java Fundamentals concepts demonstrated include variables, primitive and reference types, operators, selection statements, loops, arrays, counters, methods, parameters, searching, sorting, String manipulation, classes, objects, constructors, encapsulation, inheritance, polymorphism, exception handling, Scanner input and text-file I/O. Additional Java features support HTTP networking, session management and synchronisation. The project report provides detailed examples of these concepts.
+
+## 10. Current limitations and future development
+
+CampusEvent is an academic prototype. The console provides a simplified demonstration, while the website supports the main user-role operations. The generated report covers the current date only. Fixed-capacity arrays and text file storage are retained to satisfy the FOP coding restrictions. Future development may include stronger identity verification, automated payment verification, expanded reporting, an interactive campus map, improved AI recommendations and database-backed storage for a production version.
+
+## 11. Project team
+
+**Group DS4 — Universiti Malaya, Faculty of Computer Science and Information Technology.**
+
+See the submitted project report for individual contributions, UML diagrams, implementation details, screenshots and references.
